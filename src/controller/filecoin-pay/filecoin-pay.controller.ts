@@ -1,10 +1,13 @@
 import { Cache, CACHE_MANAGER, CacheTTL } from '@nestjs/cache-manager';
+import { dateToFilecoinBlockHeight } from 'src/utils/utils';
+
 import {
   BadRequestException,
   Controller,
   Get,
   Inject,
   NotFoundException,
+  NotImplementedException,
   Param,
   PipeTransform,
   Query,
@@ -22,7 +25,11 @@ import { PrismaService } from 'src/db/prisma.service';
 import { stringToNumber } from 'src/utils/utils';
 import { ERC20TokenInfoService } from 'src/service/erc20-token-info/erc20-token-info.service';
 import { ControllerBase } from '../base/controller-base';
-import { PaginationInfoRequest } from '../base/types.controller-base';
+import {
+  DashboardStatisticsRequest,
+  DashboardStatisticsResponse,
+  PaginationInfoRequest,
+} from '../base/types.controller-base';
 import {
   FilecoinPayPayment,
   GetFilecoinPayRailResponse,
@@ -30,7 +37,10 @@ import {
   GetFilecoinPayRailsRequest,
   GetFilecoinPayRailsResponse,
   RailService,
+  GetTransactionsCountResponse,
 } from './types.filecoin-pay';
+import { ConfigService } from '@nestjs/config';
+import { PoRepService } from 'src/service/po-rep/po-rep.service';
 
 class BigIntTransform implements PipeTransform<string, bigint> {
   transform(value: string): bigint {
@@ -49,6 +59,8 @@ export class FilecoinPayController extends ControllerBase {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly prismaService: PrismaService,
     private readonly tokenInfoService: ERC20TokenInfoService,
+    private readonly configService: ConfigService,
+    private readonly poRepService: PoRepService,
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
   ) {
     super();
@@ -301,5 +313,90 @@ export class FilecoinPayController extends ControllerBase {
           ),
         ),
       );
+  }
+
+  @Get('/transactions/count')
+  @ApiOperation({
+    summary: 'Get number of Filecoin Pay payment transactions',
+  })
+  @ApiOkResponse({
+    type: DashboardStatisticsResponse<GetTransactionsCountResponse>,
+  })
+  @CacheTTL(1000 * 60 * 5)
+  public async getTransactionsCount(
+    @Query() { period = '30d', service = 'all' }: DashboardStatisticsRequest,
+  ): Promise<DashboardStatisticsResponse<GetTransactionsCountResponse>> {
+    if (service === 'fwss') {
+      throw new NotImplementedException(
+        'Statistics for FWSS are not implemented yet',
+      );
+    }
+
+    const isTestnet = this.poRepService.isTestnet();
+    const periods = this.getDashboardPeriods(period);
+
+    const currentFcssCount =
+      await this.prismaService.filecoin_pay_payment.count({
+        where: {
+          createdAtBlock: {
+            ...(periods.current.start && {
+              gte: BigInt(
+                dateToFilecoinBlockHeight(periods.current.start.toJSDate(), {
+                  testnet: isTestnet,
+                }),
+              ),
+            }),
+            lt: BigInt(
+              dateToFilecoinBlockHeight(periods.current.end.toJSDate(), {
+                testnet: isTestnet,
+              }),
+            ),
+          },
+        },
+      });
+
+    const currentFwssCount = null;
+
+    const previousFcssCount = periods.previous
+      ? await this.prismaService.filecoin_pay_payment.count({
+          where: {
+            createdAtBlock: {
+              gte: BigInt(
+                dateToFilecoinBlockHeight(periods.previous.start.toJSDate(), {
+                  testnet: isTestnet,
+                }),
+              ),
+              lt: BigInt(
+                dateToFilecoinBlockHeight(periods.previous.end.toJSDate(), {
+                  testnet: isTestnet,
+                }),
+              ),
+            },
+          },
+        })
+      : null;
+
+    const previousFwssCount = null;
+
+    return {
+      period: period,
+      service: service,
+      current: {
+        periodStart: periods.current.start?.toJSDate() ?? null,
+        periodEnd: periods.current.end.toJSDate(),
+        fcss: currentFcssCount,
+        fwss: currentFwssCount,
+        total: (currentFcssCount ?? 0) + (currentFwssCount ?? 0),
+      },
+      previous: periods.previous
+        ? {
+            periodStart: periods.previous?.start?.toJSDate() ?? null,
+            periodEnd: periods.previous?.end.toJSDate() ?? null,
+            fcss: previousFcssCount,
+            fwss: previousFwssCount,
+            total: (previousFcssCount ?? 0) + (previousFwssCount ?? 0),
+          }
+        : null,
+    };
   }
 }

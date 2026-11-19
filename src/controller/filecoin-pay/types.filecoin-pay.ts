@@ -5,6 +5,12 @@ import {
   PaginationInfoRequest,
   PaginationInfoResponse,
 } from '../base/types.controller-base';
+import { ApiProperty, IntersectionType } from '@nestjs/swagger';
+import {
+  DashboardServiceValue,
+  DashboardStatisticsResponsePeriod,
+  PaginationInfoResponse,
+} from '../base/types.controller-base';
 
 export const RAIL_SERVICES = ['fcss', 'fwss', 'other'] as const;
 
@@ -196,3 +202,8 @@ export class GetFilecoinPayRailPaymentsResponse extends PaginationInfoResponse {
   })
   data: FilecoinPayPayment[];
 }
+
+export class GetTransactionsCountResponse extends IntersectionType(
+  DashboardServiceValue,
+  DashboardStatisticsResponsePeriod,
+) {}
