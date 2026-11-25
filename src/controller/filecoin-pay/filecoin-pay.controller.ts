@@ -25,7 +25,7 @@ import { ControllerBase } from '../base/controller-base';
 import { PaginationInfoRequest } from '../base/types.controller-base';
 import {
   FilecoinPayPayment,
-  FilecoinPayRail,
+  GetFilecoinPayRailResponse,
   GetFilecoinPayRailPaymentsResponse,
   GetFilecoinPayRailsRequest,
   GetFilecoinPayRailsResponse,
@@ -146,7 +146,7 @@ export class FilecoinPayController extends ControllerBase {
   })
   @ApiOkResponse({
     description: 'FilecoinPay payment rail with given ID',
-    type: FilecoinPayRail,
+    type: GetFilecoinPayRailResponse,
   })
   @ApiBadRequestResponse({
     description: 'Invalid rail id was provided',
