@@ -78,6 +78,7 @@ import {
   PoRepProviderStatus,
   PoRepProviderStorageStatistics,
   PoRepReturningClientsHistoryEntry,
+  PoRepRevenueHistoryEntry,
   PoRepSLIComplianceHistoryEntry,
   PoRepSLIComplianceHistoryParameters,
   PoRepSLIComplianceHistoryStateValues,
@@ -784,6 +785,24 @@ export class PoRepService {
         topClientsRevenueShare: totalRevenueUSD.isZero()
           ? null
           : topClientsRevenueUSD.div(totalRevenueUSD).toNumber(),
+      };
+    });
+
+    return this.filterHistoryFromPeriodStart(history, periodStart, windowSize);
+  }
+
+  public async getRevenueHistory(
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<PoRepRevenueHistoryEntry[]> {
+    const paymentsHistory = await this.getDealsPaymentsSummaryHistory({
+      netAmounts: 'false',
+      windowSize: windowSize,
+    });
+    const history = paymentsHistory.map((entry) => {
+      return {
+        date: entry.date,
+        revenueUSD: entry.volumeUSD,
       };
     });
 
@@ -1756,7 +1775,7 @@ export class PoRepService {
     return this.recentNodeClient.chain.id === filecoinCalibration.id;
   }
 
-  private epochToDate(epoch: bigint | number): Date {
+  public epochToDate(epoch: bigint | number): Date {
     const genesisTimestamp = getFilecoinGenesisTimestamp({
       testnet: this.isTestnet(),
     });
@@ -1780,7 +1799,7 @@ export class PoRepService {
     return stringToNumber(input.toString());
   }
 
-  private async getTokensDetails<T extends string>(
+  public async getTokensDetails<T extends string>(
     tokenAddresses: T[],
   ): Promise<Map<T, TokenDetails>> {
     const tokenDetailsRequests = tokenAddresses.map(async (tokenAddress) => {
@@ -1803,7 +1822,7 @@ export class PoRepService {
     return new Map(tokenDetailsResponses);
   }
 
-  private async getTokensExchangeRatesUSD<T extends string>(
+  public async getTokensExchangeRatesUSD<T extends string>(
     tokenAddresses: T[],
   ): Promise<Map<T, number>> {
     const tokenExchangeRateRequests = tokenAddresses.map((tokenAddress) => {
