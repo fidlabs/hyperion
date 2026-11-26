@@ -10,6 +10,7 @@ import axiosBetterStacktrace from 'axios-better-stacktrace';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './controller/app/app.controller';
 import { ClientsController } from './controller/clients/clients.controller';
+import { EconomicsController } from './controller/economics/economics.controller';
 import { FilecoinPayController } from './controller/filecoin-pay/filecoin-pay.controller';
 import { PoRepController } from './controller/po-rep/po-rep.controller';
 import { StorageProvidersController } from './controller/storage-providers/storage-providers.controller';
@@ -21,6 +22,7 @@ import { PoRepIndexerModule } from './po-rep-indexer';
 import { PrometheusMetricModule } from './prometheus';
 import { CidContactService } from './service/cid-contact/cid-contact.service';
 import { ClientsService } from './service/clients/clients.service';
+import { EconomicsService } from './service/economics/economics.service';
 import { ERC20TokenInfoService } from './service/erc20-token-info/erc20-token-info.service';
 import { EthApiService } from './service/eth-api/eth-api.service';
 import { LotusApiService } from './service/lotus-api/lotus-api.service';
@@ -61,6 +63,7 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
     PoRepController,
     StorageProvidersController,
     ClientsController,
+    EconomicsController,
     FilecoinPayController,
     AppController,
     IPNIController,
@@ -71,6 +74,7 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
     PrismaService,
     CidContactService,
     ClientsService,
+    EconomicsService,
     ERC20TokenInfoService,
     EthApiService,
     LotusApiService,
