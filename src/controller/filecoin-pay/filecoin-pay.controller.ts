@@ -349,7 +349,7 @@ export class FilecoinPayController extends ControllerBase {
       previous: periods.previous
         ? {
             periodStart: periods.previous.start?.toJSDate() ?? null,
-            periodEnd: periods.previous.end.toJSDate() ?? null,
+            periodEnd: periods.previous.end.toJSDate(),
             fcss: previousFcssCount,
             fwss: previousFwssCount,
             total: (previousFcssCount ?? 0) + (previousFwssCount ?? 0),
