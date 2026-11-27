@@ -47,7 +47,6 @@ import { filecoinCalibration } from 'viem/chains';
 import { PoRepPriceOracleService } from '../po-rep-price-oracle/po-rep-price-oracle.service';
 import {
   DealRailState,
-  PaginationParameters,
   PoRepClientsHistoryEntry,
   PoRepClientsRevenueConcentrationHistoryEntry,
   PoRepClientsStatistics,
@@ -88,6 +87,8 @@ import {
   SLIComplianceHistoryResponseValue,
   PoRepSLIIndicator,
   TokenAmount,
+  GetProvidersListRequest,
+  GetProvidersListResponse,
 } from './types.po-rep';
 import {
   ERC20TokenInfoService,
@@ -300,7 +301,7 @@ export class PoRepService {
     active,
     limit = 0,
     page = 1,
-  }: PoRepProvidersListParameters): Promise<PoRepProvidersList> {
+  }: GetProvidersListRequest): Promise<GetProvidersListResponse> {
     const activeFilter = stringToBool(active);
     const baseQuery = createPoRepProvidersQuery(this.queryBuilder, {
       providersIds: providerId,
