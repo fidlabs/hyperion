@@ -7,7 +7,7 @@ import { ERC20TokenInfoService } from 'src/service/erc20-token-info/erc20-token-
 import { ControllerBase } from '../base/controller-base';
 import {
   PaginationInfoRequest,
-  StatisticsRequest,
+  GetStorageProvidersStatisticsRequest,
 } from '../base/types.controller-base';
 
 import {
@@ -282,7 +282,8 @@ export class FilecoinPayController extends ControllerBase {
   })
   @CacheTTL(1000 * 60 * 5)
   public async getTransactionsCount(
-    @Query() { period = '30d', service = 'all' }: StatisticsRequest,
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
   ): Promise<GetTransactionsCountResponse> {
     if (service === 'fwss') {
       throw new NotImplementedException(
