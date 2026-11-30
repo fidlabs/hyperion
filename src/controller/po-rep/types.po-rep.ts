@@ -1,7 +1,7 @@
 import { ApiProperty, IntersectionType, PickType } from '@nestjs/swagger';
 import { PoRepHistoryParameters } from 'src/service/po-rep/types.po-rep';
 import { F0IdInput, IsF0IdInput } from 'src/utils/validators';
-import { StatisticsRequest } from '../base/types.controller-base';
+import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
 
 export class GetProviderStatisticsRequest {
   @ApiProperty({
@@ -14,6 +14,6 @@ export class GetProviderStatisticsRequest {
 }
 
 export class PoRepClientHistoryRequest extends IntersectionType(
-  PickType(StatisticsRequest, ['period']),
+  PickType(GetStorageProvidersStatisticsRequest, ['period']),
   PoRepHistoryParameters,
 ) {}

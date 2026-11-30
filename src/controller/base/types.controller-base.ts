@@ -75,7 +75,7 @@ export const serviceTypes = ['all', 'fcss', 'fwss'] as const;
 
 export type ServiceType = (typeof serviceTypes)[number];
 
-export class StatisticsRequest {
+export class GetStorageProvidersStatisticsRequest {
   @ApiPropertyOptional({
     description: `Period of the statistics, "30d" by default. Values of the
       previous period of the same length are returned for comparison, except

@@ -12,7 +12,7 @@ import {
   ControllerBase,
   StatisticsPeriodBoundaries,
 } from '../base/controller-base';
-import { StatisticsRequest } from '../base/types.controller-base';
+import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
 import {
   ClientsHistoryEntry,
   ClientsHistoryRequest,
@@ -76,7 +76,8 @@ export class ClientsController extends ControllerBase {
     description: 'Statistics for FWSS are not implemented yet',
   })
   public async getStatistics(
-    @Query() { period = '30d', service = 'all' }: StatisticsRequest,
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
   ): Promise<ClientsStatistics> {
     this.validateServiceImplemented(service);
 
@@ -150,7 +151,8 @@ export class ClientsController extends ControllerBase {
     description: 'History for FWSS is not implemented yet',
   })
   public async getReturningHistory(
-    @Query() { period = '30d', service = 'all' }: StatisticsRequest,
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
   ): Promise<ClientsReturningHistoryEntry[]> {
     this.validateServiceImplemented(service);
 

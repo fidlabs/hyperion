@@ -11,15 +11,15 @@ import {
   ControllerBase,
   StatisticsPeriodBoundaries,
 } from '../base/controller-base';
-import { StatisticsRequest } from '../base/types.controller-base';
+import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
 import {
-  StorageProvidersEarningsAgainstSla,
+  GetStorageProvidersEarningsAgainstSlaResponse,
   StorageProvidersEarningsAgainstSlaRequest,
-  StorageProvidersHistoryEntry,
-  StorageProvidersHistoryRequest,
+  GetStorageProvidersHistoryResponse,
+  GetStorageProvidersHistoryRequest,
   StorageProvidersPeriodStatistics,
-  StorageProvidersSlaHistory,
-  StorageProvidersStatistics,
+  GetStorageProvidersSlaHistoryResponse,
+  GetStorageProvidersStatisticsResponse,
 } from './types.storage-providers';
 
 @Controller('storage-providers')
@@ -38,7 +38,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get storage providers statistics for a period, with values of the previous period for comparison',
   })
   @ApiOkResponse({
-    type: StorageProvidersStatistics,
+    type: GetStorageProvidersStatisticsResponse,
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -47,8 +47,9 @@ export class StorageProvidersController extends ControllerBase {
     description: 'Statistics for FWSS are not implemented yet',
   })
   public async getStatistics(
-    @Query() { period = '30d', service = 'all' }: StatisticsRequest,
-  ): Promise<StorageProvidersStatistics> {
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
+  ): Promise<GetStorageProvidersStatisticsResponse> {
     this.validateServiceImplemented(service);
 
     const periods = this.getStatisticsPeriods(period);
@@ -73,7 +74,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get history of new, total and active storage providers, starting from the period start',
   })
   @ApiOkResponse({
-    type: [StorageProvidersHistoryEntry],
+    type: [GetStorageProvidersHistoryResponse],
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -87,8 +88,8 @@ export class StorageProvidersController extends ControllerBase {
       period = '30d',
       service = 'all',
       windowSize = 'day',
-    }: StorageProvidersHistoryRequest,
-  ): Promise<StorageProvidersHistoryEntry[]> {
+    }: GetStorageProvidersHistoryRequest,
+  ): Promise<GetStorageProvidersHistoryResponse[]> {
     this.validateServiceImplemented(service);
 
     const fcss = await this.poRepService.getProvidersHistory(
@@ -112,7 +113,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get history of average SLA and share of providers below the SLA target, starting from the period start',
   })
   @ApiOkResponse({
-    type: StorageProvidersSlaHistory,
+    type: GetStorageProvidersSlaHistoryResponse,
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -126,8 +127,8 @@ export class StorageProvidersController extends ControllerBase {
       period = '30d',
       service = 'all',
       windowSize = 'day',
-    }: StorageProvidersHistoryRequest,
-  ): Promise<StorageProvidersSlaHistory> {
+    }: GetStorageProvidersHistoryRequest,
+  ): Promise<GetStorageProvidersSlaHistoryResponse> {
     this.validateServiceImplemented(service);
 
     const fcss = await this.poRepService.getProvidersSlaHistory(
@@ -158,7 +159,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get earnings and average SLA of each storage provider in the last 30 days',
   })
   @ApiOkResponse({
-    type: StorageProvidersEarningsAgainstSla,
+    type: GetStorageProvidersEarningsAgainstSlaResponse,
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -168,7 +169,7 @@ export class StorageProvidersController extends ControllerBase {
   })
   public async getEarningsAgainstSla(
     @Query() { service = 'all' }: StorageProvidersEarningsAgainstSlaRequest,
-  ): Promise<StorageProvidersEarningsAgainstSla> {
+  ): Promise<GetStorageProvidersEarningsAgainstSlaResponse> {
     this.validateServiceImplemented(service);
 
     const currentPeriod = this.getStatisticsPeriods('30d').current;

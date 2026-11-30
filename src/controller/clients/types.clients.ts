@@ -11,7 +11,7 @@ import {
   ServiceType,
   serviceTypes,
   ServiceTypeValue,
-  StatisticsRequest,
+  GetStorageProvidersStatisticsRequest,
 } from '../base/types.controller-base';
 
 export class ClientsReturningHistoryEntry {
@@ -40,7 +40,7 @@ export class ClientsReturningHistoryEntry {
 }
 
 export class ClientsHistoryRequest extends IntersectionType(
-  StatisticsRequest,
+  GetStorageProvidersStatisticsRequest,
   PoRepHistoryParameters,
 ) {}
 
@@ -84,7 +84,7 @@ export class ClientsRevenueConcentrationHistoryEntry {
 }
 
 export class ClientsListRequest extends IntersectionType(
-  PickType(StatisticsRequest, ['service']),
+  PickType(GetStorageProvidersStatisticsRequest, ['service']),
   PaginationParameters,
 ) {}
 
