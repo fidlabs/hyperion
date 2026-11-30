@@ -71,10 +71,7 @@ import {
   PoRepProvidersHistoryEntry,
   PoRepProvidersSlaHistory,
   PoRepProvidersStatistics,
-  PoRepProvidersList,
-  PoRepProvidersListParameters,
   PoRepProviderStatus,
-  PoRepProviderStorageStatistics,
   PoRepReturningClientsHistoryEntry,
   PoRepFeeShareHistoryEntry,
   PoRepRevenueHistoryEntry,
@@ -328,7 +325,10 @@ export class PoRepService {
         .selectFrom(baseQuery.as('p'))
         .select((eb) => [eb.fn.countAll().as('count')])
         .executeTakeFirstOrThrow(),
-      this.getPeriodDealsCompliance(periodEnd.minus({ days: 30 }), periodEnd),
+      this.getPeriodDealsCompliance({
+        start: periodEnd.minus({ days: 30 }),
+        end: periodEnd,
+      }),
     ]);
 
     const totalCount = stringToNumber(countResult.count.toString()) ?? 0;
