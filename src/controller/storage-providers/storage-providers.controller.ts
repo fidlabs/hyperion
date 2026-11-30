@@ -171,15 +171,13 @@ export class StorageProvidersController extends ControllerBase {
   ): Promise<StorageProvidersEarningsAgainstSla> {
     this.validateServiceImplemented(service);
 
-    const { start, end } = this.getStatisticsPeriods('30d').current;
-    const fcss = await this.poRepService.getProvidersEarningsAgainstSla(
-      start,
-      end,
-    );
+    const currentPeriod = this.getStatisticsPeriods('30d').current;
+    const fcss =
+      await this.poRepService.getProvidersEarningsAgainstSla(currentPeriod);
 
     return {
-      periodStart: start.toJSDate(),
-      periodEnd: end.toJSDate(),
+      periodStart: currentPeriod.start.toJSDate(),
+      periodEnd: currentPeriod.end.toJSDate(),
       slaTarget: this.fcssOnlyWithoutTotal(fcss.slaTarget),
       providers: fcss.providers.map((provider) => {
         return {
@@ -190,15 +188,14 @@ export class StorageProvidersController extends ControllerBase {
     };
   }
 
-  private async getPeriodStatistics({
-    start,
-    end,
-  }: StatisticsPeriodBoundaries): Promise<StorageProvidersPeriodStatistics> {
-    const fcss = await this.poRepService.getProvidersStatistics(start, end);
+  private async getPeriodStatistics(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<StorageProvidersPeriodStatistics> {
+    const fcss = await this.poRepService.getProvidersStatistics(period);
 
     return {
-      periodStart: start !== null ? start.toJSDate() : null,
-      periodEnd: end.toJSDate(),
+      periodStart: period.start !== null ? period.start.toJSDate() : null,
+      periodEnd: period.end.toJSDate(),
       totalProvidersCount: this.fcssOnly(fcss.totalProvidersCount),
       activeProvidersCount: this.fcssOnly(fcss.activeProvidersCount),
       earningsUSD: this.fcssOnly(fcss.earningsUSD),

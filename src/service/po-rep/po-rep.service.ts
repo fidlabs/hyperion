@@ -87,6 +87,7 @@ import {
   GetProvidersListResponse,
 } from './types.po-rep';
 import { ERC20TokenInfoService } from '../erc20-token-info/erc20-token-info.service';
+import { StatisticsPeriodBoundaries } from 'src/controller/base/controller-base';
 
 interface TokenDetails {
   tokenAddress: string;
@@ -474,10 +475,9 @@ export class PoRepService {
   }
 
   public async getClientsStatistics(
-    periodStart: DateTime | null,
-    periodEnd: DateTime,
+    period: StatisticsPeriodBoundaries,
   ): Promise<PoRepClientsStatistics> {
-    const periodEndEpoch = dateToFilecoinBlockHeight(periodEnd.toJSDate(), {
+    const periodEndEpoch = dateToFilecoinBlockHeight(period.end.toJSDate(), {
       testnet: this.isTestnet(),
     });
 
@@ -485,8 +485,8 @@ export class PoRepService {
       this.queryBuilder,
       {
         periodStartEpoch:
-          periodStart !== null
-            ? dateToFilecoinBlockHeight(periodStart.toJSDate(), {
+          period.start !== null
+            ? dateToFilecoinBlockHeight(period.start.toJSDate(), {
                 testnet: this.isTestnet(),
               })
             : null,
@@ -521,10 +521,9 @@ export class PoRepService {
   }
 
   public async getProvidersStatistics(
-    periodStart: DateTime | null,
-    periodEnd: DateTime,
+    period: StatisticsPeriodBoundaries,
   ): Promise<PoRepProvidersStatistics> {
-    const periodEndEpoch = dateToFilecoinBlockHeight(periodEnd.toJSDate(), {
+    const periodEndEpoch = dateToFilecoinBlockHeight(period.end.toJSDate(), {
       testnet: this.isTestnet(),
     });
 
@@ -544,8 +543,8 @@ export class PoRepService {
       createPoRepActiveProvidersCountQuery(this.queryBuilder, {
         periodEndEpoch: periodEndEpoch,
       }).executeTakeFirstOrThrow(),
-      this.getProvidersEarningsUSD(periodStart, periodEnd),
-      this.getPeriodDealsCompliance(periodStart, periodEnd),
+      this.getProvidersEarningsUSD(period),
+      this.getPeriodDealsCompliance(period),
     ]);
 
     const earningsUSD = [...providersEarningsUSD.values()].reduce(
@@ -564,12 +563,11 @@ export class PoRepService {
   }
 
   public async getProvidersEarningsAgainstSla(
-    periodStart: DateTime | null,
-    periodEnd: DateTime,
+    period: StatisticsPeriodBoundaries,
   ): Promise<PoRepProvidersEarningsAgainstSla> {
     const [providersEarningsUSD, dealsCompliance] = await Promise.all([
-      this.getProvidersEarningsUSD(periodStart, periodEnd),
-      this.getPeriodDealsCompliance(periodStart, periodEnd),
+      this.getProvidersEarningsUSD(period),
+      this.getPeriodDealsCompliance(period),
     ]);
 
     const providersDealsCompliance = groupBy(
@@ -1065,7 +1063,7 @@ export class PoRepService {
         clientAddress: address,
         fromEpoch: fromEpoch,
       }).execute(),
-      this.getPeriodDealsCompliance(from, to, address),
+      this.getPeriodDealsCompliance({ start: from, end: to }, address),
     ]);
 
     const uniqueTokens = uniq(spend.map((item) => item.token_address));
@@ -1209,7 +1207,7 @@ export class PoRepService {
           dealId: 'desc',
         },
       }),
-      this.getPeriodDealsCompliance(from, to, address),
+      this.getPeriodDealsCompliance({ start: from, end: to }, address),
     ]);
 
     if (deals.length === 0) {
@@ -1590,19 +1588,18 @@ export class PoRepService {
   }
 
   private async getProvidersEarningsUSD(
-    periodStart: DateTime | null,
-    periodEnd: DateTime,
+    period: StatisticsPeriodBoundaries,
   ): Promise<Map<string, PrismaRuntime.Decimal>> {
     const earnings = await createPoRepProvidersEarningsQuery(
       this.queryBuilder,
       {
         periodStartEpoch:
-          periodStart !== null
-            ? dateToFilecoinBlockHeight(periodStart.toJSDate(), {
+          period.start !== null
+            ? dateToFilecoinBlockHeight(period.start.toJSDate(), {
                 testnet: this.isTestnet(),
               })
             : null,
-        periodEndEpoch: dateToFilecoinBlockHeight(periodEnd.toJSDate(), {
+        periodEndEpoch: dateToFilecoinBlockHeight(period.end.toJSDate(), {
           testnet: this.isTestnet(),
         }),
       },
@@ -1641,29 +1638,30 @@ export class PoRepService {
   }
 
   private async getPeriodDealsCompliance(
-    periodStart: DateTime | null,
-    periodEnd: DateTime,
+    period: StatisticsPeriodBoundaries,
     clientAddress: string | null = null,
   ): Promise<DealCompliance[]> {
     const deals = await this.getOnboardedDeals(null, null, clientAddress);
     const periodDeals = deals.filter(
       (deal) =>
-        deal.onboardedAt < periodEnd &&
-        (periodStart === null ||
+        deal.onboardedAt < period.end &&
+        (period.start === null ||
           deal.endedAt === null ||
-          deal.endedAt >= periodStart),
+          deal.endedAt >= period.start),
     );
 
     return Promise.all(
       periodDeals.map(async (deal) => {
         const from =
-          periodStart !== null
-            ? DateTime.max(periodStart, deal.onboardedAt)
+          period.start !== null
+            ? DateTime.max(period.start, deal.onboardedAt)
             : deal.onboardedAt;
+
         const to =
           deal.endedAt !== null
-            ? DateTime.min(periodEnd, deal.endedAt)
-            : periodEnd;
+            ? DateTime.min(period.end, deal.endedAt)
+            : period.end;
+
         const measurements = await this.urlFinderService.getDealMeasurements(
           deal.dealId,
           from,

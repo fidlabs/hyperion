@@ -210,15 +210,14 @@ export class ClientsController extends ControllerBase {
     });
   }
 
-  private async getPeriodStatistics({
-    start,
-    end,
-  }: StatisticsPeriodBoundaries): Promise<ClientsPeriodStatistics> {
-    const fcss = await this.poRepService.getClientsStatistics(start, end);
+  private async getPeriodStatistics(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<ClientsPeriodStatistics> {
+    const fcss = await this.poRepService.getClientsStatistics(period);
 
     return {
-      periodStart: start !== null ? start.toJSDate() : null,
-      periodEnd: end.toJSDate(),
+      periodStart: period.start !== null ? period.start.toJSDate() : null,
+      periodEnd: period.end.toJSDate(),
       totalClientsCount: this.fcssOnly(fcss.totalClientsCount),
       averageDatasetsPerClient: this.fcssOnly(fcss.averageDatasetsPerClient),
       returningClientsCount: this.fcssOnly(fcss.returningClientsCount),
