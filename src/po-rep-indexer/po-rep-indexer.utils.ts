@@ -78,6 +78,23 @@ function withRpcMetrics(
   };
 }
 
+function withGetLogsRetryCount(
+  transport: HttpTransport,
+  retryCount: number,
+): HttpTransport {
+  return (parameters) => {
+    const instance = transport(parameters);
+    const request: typeof instance.request = (args, options) => {
+      return instance.request(
+        args,
+        args.method === 'eth_getLogs' ? { ...options, retryCount } : options,
+      );
+    };
+
+    return { ...instance, request };
+  };
+}
+
 export function createClientForChainOrThrow({
   chainId,
   rpcUrl,
@@ -98,7 +115,10 @@ export function createClientForChainOrThrow({
         : undefined,
     timeout: 60_000,
   });
-  const transport = withRpcMetrics(httpTransport, rpcMetricsContext);
+  const transport = withRpcMetrics(
+    withGetLogsRetryCount(httpTransport, 1),
+    rpcMetricsContext,
+  );
 
   const client = createPublicClient({
     chain: chain,
