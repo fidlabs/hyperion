@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   createPublicClient,
   extractChain,
@@ -18,6 +19,8 @@ import {
 import { RpcMetricsContext } from './rpc-metrics-context.service';
 
 type SupportedChainId = (typeof PO_REP_SUPPORTED_CHAINS)[number]['id'];
+
+const rpcLogger = new Logger('RpcRequest');
 
 export interface GetClientForChainOptions {
   chainId: number;
@@ -113,6 +116,9 @@ export function createClientForChainOrThrow({
             },
           }
         : undefined,
+    onFetchRequest: (request, init) => {
+      rpcLogger.debug({ url: request.url, body: init.body }, 'RPC request');
+    },
     timeout: 60_000,
   });
   const transport = withRpcMetrics(
