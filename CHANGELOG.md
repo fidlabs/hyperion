@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.4.0](https://github.com/fidlabs/hyperion/compare/v1.3.1...v1.4.0) (2026-12-01)
+
+
+### Features
+
+* log indexer batch metrics and switch to pino logger ([347b377](https://github.com/fidlabs/hyperion/commit/347b37781ae540e62030e3e6c7798b07c39f6647))
+
+
+### Bug Fixes
+
+* limit viem retries for eth_getLogs to one ([6b6ab42](https://github.com/fidlabs/hyperion/commit/6b6ab42b95d29f9d0f05fae0132c40461217d46d))
+* lower PoRep indexer batch size to 1440 blocks ([386543f](https://github.com/fidlabs/hyperion/commit/386543fd94fa2dd32e0c2d708d45eae48a4c7d61))
+
+
+### Refactoring
+
+* remove request logger middleware in favor of pino-http ([0953675](https://github.com/fidlabs/hyperion/commit/09536751691ebe7a17c9e80c6be1cd2555251b40))
+
+
+### Maintenance
+
+* log RPC request url and body at debug level ([44be1b4](https://github.com/fidlabs/hyperion/commit/44be1b4c087283138875a11ae6c90e3a722a0eda))
+
 ## [1.3.1](https://github.com/fidlabs/hyperion/compare/v1.3.0...v1.3.1) (2026-12-01)
 
 
