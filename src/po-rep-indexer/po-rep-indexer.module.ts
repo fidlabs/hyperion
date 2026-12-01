@@ -16,32 +16,41 @@ import {
   createClientForChainOrThrow,
   validatePoRepConfig,
 } from './po-rep-indexer.utils';
+import { RpcMetricsContext } from './rpc-metrics-context.service';
 import { AbstractPoRepIndexerRunner } from './runners/abstract-po-rep-indexer.runner';
 import { FilecoinPayIndexerRunner } from './runners/filecoin-pay-indexer.runner';
 import { PoRepProvidersAndDealsIndexerRunner } from './runners/po-rep-providers-and-deals.runner';
 
 const recentNodeClient: FactoryProvider<PoRepPublicClient> = {
   provide: RECENT_NODE_CLIENT,
-  useFactory: (configService: ConfigService<PoRepConfig, true>) => {
+  useFactory: (
+    configService: ConfigService<PoRepConfig, true>,
+    rpcMetricsContext: RpcMetricsContext,
+  ) => {
     return createClientForChainOrThrow({
       chainId: configService.get('PO_REP_CHAIN_ID'),
       rpcUrl: configService.get('PO_REP_RECENT_RPC_URL'),
       authToken: configService.get('PO_REP_RECENT_RPC_AUTH_TOKEN'),
+      rpcMetricsContext,
     });
   },
-  inject: [ConfigService],
+  inject: [ConfigService, RpcMetricsContext],
 };
 
 const archiveNodeClient: FactoryProvider<PoRepPublicClient> = {
   provide: ARCHIVE_NODE_CLIENT,
-  useFactory: (configService: ConfigService<PoRepConfig, true>) => {
+  useFactory: (
+    configService: ConfigService<PoRepConfig, true>,
+    rpcMetricsContext: RpcMetricsContext,
+  ) => {
     return createClientForChainOrThrow({
       chainId: configService.get('PO_REP_CHAIN_ID'),
       rpcUrl: configService.get('PO_REP_ARCHIVE_RPC_URL'),
       authToken: configService.get('PO_REP_ARCHIVE_RPC_AUTH_TOKEN'),
+      rpcMetricsContext,
     });
   },
-  inject: [ConfigService],
+  inject: [ConfigService, RpcMetricsContext],
 };
 
 @Module({
@@ -56,6 +65,7 @@ const archiveNodeClient: FactoryProvider<PoRepPublicClient> = {
     PrismaService,
     PoRepProvidersAndDealsIndexerRunner,
     FilecoinPayIndexerRunner,
+    RpcMetricsContext,
     recentNodeClient,
     archiveNodeClient,
     DealManifestService,

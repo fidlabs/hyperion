@@ -1,4 +1,10 @@
-import { createPublicClient, extractChain, http, rpcSchema } from 'viem';
+import {
+  createPublicClient,
+  extractChain,
+  http,
+  HttpTransport,
+  rpcSchema,
+} from 'viem';
 import z from 'zod';
 import {
   PO_REP_CONFIG_SCHEMA,
@@ -9,6 +15,7 @@ import {
   PoRepConfig,
   PoRepPublicClient,
 } from './po-rep-indexer.types';
+import { RpcMetricsContext } from './rpc-metrics-context.service';
 
 type SupportedChainId = (typeof PO_REP_SUPPORTED_CHAINS)[number]['id'];
 
@@ -16,6 +23,7 @@ export interface GetClientForChainOptions {
   chainId: number;
   rpcUrl?: string | null;
   authToken?: string | null;
+  rpcMetricsContext: RpcMetricsContext;
 }
 
 const filecoinRpcSchema = rpcSchema<FilecoinRpcSchema>();
@@ -32,15 +40,54 @@ function assertIsSupportedChainId(
   }
 }
 
+function withRpcMetrics(
+  transport: HttpTransport,
+  rpcMetricsContext: RpcMetricsContext,
+): HttpTransport {
+  return (parameters) => {
+    const instance = transport(parameters);
+    const request: typeof instance.request = async (args, options) => {
+      const metrics = rpcMetricsContext.current();
+      const startTime = performance.now();
+
+      try {
+        return await instance.request(args, options);
+      } finally {
+        if (metrics) {
+          const requestDurationMs = performance.now() - startTime;
+          metrics.totalCallsCount++;
+          metrics.totalCallsDurationMs += requestDurationMs;
+          metrics.averageCallDurationMs =
+            metrics.totalCallsDurationMs / metrics.totalCallsCount;
+
+          const methodMetrics = (metrics.rpcCallsByMethod[args.method] ??= {
+            count: 0,
+            totalDurationMs: 0,
+            averageDurationMs: 0,
+          });
+
+          methodMetrics.count++;
+          methodMetrics.totalDurationMs += requestDurationMs;
+          methodMetrics.averageDurationMs =
+            methodMetrics.totalDurationMs / methodMetrics.count;
+        }
+      }
+    };
+
+    return { ...instance, request };
+  };
+}
+
 export function createClientForChainOrThrow({
   chainId,
   rpcUrl,
   authToken,
+  rpcMetricsContext,
 }: GetClientForChainOptions): PoRepPublicClient {
   assertIsSupportedChainId(chainId);
 
   const chain = extractChain({ chains: PO_REP_SUPPORTED_CHAINS, id: chainId });
-  const transport = http(rpcUrl ?? undefined, {
+  const httpTransport = http(rpcUrl ?? undefined, {
     fetchOptions:
       typeof authToken === 'string' && authToken !== ''
         ? {
@@ -51,6 +98,7 @@ export function createClientForChainOrThrow({
         : undefined,
     timeout: 60_000,
   });
+  const transport = withRpcMetrics(httpTransport, rpcMetricsContext);
 
   const client = createPublicClient({
     chain: chain,
