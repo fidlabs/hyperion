@@ -1,6 +1,6 @@
 import { HttpModule, HttpService } from '@nestjs/axios';
 import { CacheInterceptor, CacheModule } from '@nestjs/cache-manager';
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -17,7 +17,6 @@ import { DbModule } from './db/db.module';
 import { PrismaService } from './db/prisma.service';
 import { IpniAdvertisementFetcherJobService } from './jobs/ipni-advertisement-fetcher-job/ipni-advertisement-fetcher-job.service';
 import { ErrorHandlerMiddleware } from './middleware/error-handler.middleware';
-import { RequestLoggerMiddleware } from './middleware/request-logger.middleware';
 import { PoRepIndexerModule } from './po-rep-indexer';
 import { PrometheusMetricModule } from './prometheus';
 import { CidContactService } from './service/cid-contact/cid-contact.service';
@@ -84,12 +83,8 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
     },
   ],
 })
-export class AppModule implements NestModule {
+export class AppModule {
   constructor(private readonly httpService: HttpService) {
     axiosBetterStacktrace(this.httpService.axiosRef);
-  }
-
-  configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestLoggerMiddleware).forRoutes('*');
   }
 }
