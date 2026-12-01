@@ -12,7 +12,7 @@ import {
   type QueryBuilder,
   type TransactionContext,
 } from 'src/db';
-import { compareNullableNumber, maxBigInt, minBigInt } from 'src/utils/utils';
+import { compareNullableNumber, maxBigInt } from 'src/utils/utils';
 import { AbiEvent, Address, GetLogsReturnType, Log, TimeoutError } from 'viem';
 import { DealManifestService } from '../deal-manifest.service';
 import {
@@ -133,37 +133,37 @@ export abstract class AbstractPoRepIndexerRunner<
     let keepRunning = true;
 
     while (keepRunning) {
-      keepRunning = await this.executeBatchWithTimeoutRetries(
-        this.getBatchBlockSize(),
-      );
+      keepRunning = await this.executeBatchWithTimeoutRetries(0);
     }
   }
 
   private async executeBatchWithTimeoutRetries(
-    batchBlockSize: bigint,
+    timeoutCount: number,
   ): Promise<boolean> {
     try {
-      return await this.executeBatch(batchBlockSize);
+      return await this.executeBatch(timeoutCount);
     } catch (error) {
       if (!(error instanceof TimeoutError)) {
         throw error;
       }
 
-      const nextBatchBlockSize = batchBlockSize / 2n;
+      const maxTimeouts = this.getMaxTimeoutRetries();
 
-      if (nextBatchBlockSize < 1n) {
+      if (timeoutCount >= maxTimeouts) {
         throw error;
       }
 
+      const nextTimeoutCount = timeoutCount + 1;
+
       this.logger.warn(
-        `Request timed out. Retrying with batch size of ${nextBatchBlockSize.toString()} blocks.`,
+        `Request timed out (${nextTimeoutCount}/${maxTimeouts}). Retrying with lower batch size.`,
       );
 
-      return this.executeBatchWithTimeoutRetries(nextBatchBlockSize);
+      return this.executeBatchWithTimeoutRetries(nextTimeoutCount);
     }
   }
 
-  private async executeBatch(batchBlockSize: bigint): Promise<boolean> {
+  private async executeBatch(timeoutCount: number): Promise<boolean> {
     const startDate = DateTime.now().toUTC();
     const chainId = BigInt(this.configService.get('PO_REP_CHAIN_ID'));
     const runner = this.getName();
@@ -220,18 +220,21 @@ export abstract class AbstractPoRepIndexerRunner<
     }
 
     // Ending epoch selection
-    const recentNodeBatchBlockSize = this.configService.get(
-      'PO_REP_RECENT_NODE_BATCH_BLOCK_SIZE',
-      { infer: true },
+    const initialBatchBlockSize =
+      this.configService.get(
+        shouldUseArchiveNode
+          ? 'PO_REP_ARCHIVE_NODE_BATCH_BLOCK_SIZE'
+          : 'PO_REP_RECENT_NODE_BATCH_BLOCK_SIZE',
+        { infer: true },
+      ) ?? this.getBatchBlockSize();
+    const batchBlockSize = maxBigInt(
+      1n,
+      initialBatchBlockSize / 2n ** BigInt(timeoutCount),
     );
-    const nodeBatchBlockSize =
-      !shouldUseArchiveNode && typeof recentNodeBatchBlockSize === 'bigint'
-        ? minBigInt(batchBlockSize, recentNodeBatchBlockSize)
-        : batchBlockSize;
     const blockDifference = maxToBlock - fromBlock;
     const toBlock =
-      blockDifference >= nodeBatchBlockSize
-        ? fromBlock + nodeBatchBlockSize - 1n
+      blockDifference >= batchBlockSize
+        ? fromBlock + batchBlockSize - 1n
         : maxToBlock;
 
     // Logs retrieval
@@ -292,6 +295,10 @@ export abstract class AbstractPoRepIndexerRunner<
 
   protected getRetryTimeoutMs(): number {
     return 60000; // 60 seconds
+  }
+
+  protected getMaxTimeoutRetries(): number {
+    return 10;
   }
 
   private sortLogs<T extends Log>(logs: T[]): T[] {
