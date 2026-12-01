@@ -12,7 +12,7 @@ import {
   type QueryBuilder,
   type TransactionContext,
 } from 'src/db';
-import { compareNullableNumber, maxBigInt } from 'src/utils/utils';
+import { compareNullableNumber, maxBigInt, minBigInt } from 'src/utils/utils';
 import { AbiEvent, Address, GetLogsReturnType, Log, TimeoutError } from 'viem';
 import { DealManifestService } from '../deal-manifest.service';
 import {
@@ -220,10 +220,18 @@ export abstract class AbstractPoRepIndexerRunner<
     }
 
     // Ending epoch selection
+    const recentNodeBatchBlockSize = this.configService.get(
+      'PO_REP_RECENT_NODE_BATCH_BLOCK_SIZE',
+      { infer: true },
+    );
+    const nodeBatchBlockSize =
+      !shouldUseArchiveNode && typeof recentNodeBatchBlockSize === 'bigint'
+        ? minBigInt(batchBlockSize, recentNodeBatchBlockSize)
+        : batchBlockSize;
     const blockDifference = maxToBlock - fromBlock;
     const toBlock =
-      blockDifference >= batchBlockSize
-        ? fromBlock + batchBlockSize - 1n
+      blockDifference >= nodeBatchBlockSize
+        ? fromBlock + nodeBatchBlockSize - 1n
         : maxToBlock;
 
     // Logs retrieval

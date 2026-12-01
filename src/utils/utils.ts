@@ -154,6 +154,12 @@ export function maxBigInt(...inputs: [bigint, ...bigint[]]): bigint {
   });
 }
 
+export function minBigInt(...inputs: [bigint, ...bigint[]]): bigint {
+  return inputs.reduce((min, current) => {
+    return current < min ? current : min;
+  });
+}
+
 export function compareNullableNumber<T extends number | bigint>(
   a: T | null,
   b: T | null,
