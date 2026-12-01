@@ -19,7 +19,13 @@ import {
   ARCHIVE_NODE_CLIENT,
   RECENT_NODE_CLIENT,
 } from '../po-rep-indexer.constants';
-import { PoRepConfig, PoRepPublicClient } from '../po-rep-indexer.types';
+import {
+  IndexerBatchMetrics,
+  IndexerBatchResultContext,
+  PoRepConfig,
+  PoRepPublicClient,
+} from '../po-rep-indexer.types';
+import { RpcMetricsContext } from '../rpc-metrics-context.service';
 
 export type LogsForEvents<EventType extends AbiEvent> = GetLogsReturnType<
   undefined,
@@ -80,6 +86,7 @@ export abstract class AbstractPoRepIndexerRunner<
     @Inject(ARCHIVE_NODE_CLIENT)
     protected readonly archiveNodeClient: PoRepPublicClient,
     protected readonly dealManifestService: DealManifestService,
+    protected readonly rpcMetricsContext: RpcMetricsContext,
   ) {
     this.logger = new Logger(this.getName());
   }
@@ -141,7 +148,7 @@ export abstract class AbstractPoRepIndexerRunner<
     timeoutCount: number,
   ): Promise<boolean> {
     try {
-      return await this.executeBatch(timeoutCount);
+      return await this.executeBatchWithMetrics(timeoutCount);
     } catch (error) {
       if (!(error instanceof TimeoutError)) {
         throw error;
@@ -163,7 +170,56 @@ export abstract class AbstractPoRepIndexerRunner<
     }
   }
 
-  private async executeBatch(timeoutCount: number): Promise<boolean> {
+  private async executeBatchWithMetrics(
+    timeoutCount: number,
+  ): Promise<boolean> {
+    const rpcMetrics = this.rpcMetricsContext.empty();
+    const batchMetrics: IndexerBatchMetrics = {};
+    const startTime = performance.now();
+    let error: unknown;
+    let keepRunning = false;
+
+    try {
+      keepRunning = await this.rpcMetricsContext.run(rpcMetrics, () =>
+        this.executeBatch(timeoutCount, batchMetrics),
+      );
+
+      return keepRunning;
+    } catch (caught) {
+      error = caught;
+      throw caught;
+    } finally {
+      const context = {
+        event: 'indexer.batch.result',
+        indexer: this.getName(),
+        batchStartEpoch: batchMetrics.fromBlock?.toString(),
+        batchEndEpoch: batchMetrics.toBlock?.toString(),
+        batchBlockSize: batchMetrics.batchBlockSize?.toString(),
+        nodeType: batchMetrics.nodeType,
+        timeoutCount,
+        error: !!error,
+        keepRunning,
+        totalDurationMs: performance.now() - startTime,
+        changesReadDurationMs: batchMetrics.changesReadDurationMs,
+        changesWriteDurationMs: batchMetrics.changesWriteDurationMs,
+        rpcCalls: rpcMetrics.totalCallsCount,
+        rpcTotalDurationMs: rpcMetrics.totalCallsDurationMs,
+        rpcCallAverageDurationMs: rpcMetrics.averageCallDurationMs,
+        rpcByMethod: rpcMetrics.rpcCallsByMethod,
+      } satisfies IndexerBatchResultContext;
+
+      if (error) {
+        this.logger.error(context, 'Indexer batch attempt failed');
+      } else {
+        this.logger.log(context, 'Indexer batch completed');
+      }
+    }
+  }
+
+  private async executeBatch(
+    timeoutCount: number,
+    batchMetrics: IndexerBatchMetrics,
+  ): Promise<boolean> {
     const startDate = DateTime.now().toUTC();
     const chainId = BigInt(this.configService.get('PO_REP_CHAIN_ID'));
     const runner = this.getName();
@@ -185,6 +241,7 @@ export abstract class AbstractPoRepIndexerRunner<
     const fromBlock = versionChanged
       ? this.getOriginBlock()
       : BigInt(lastRun.blockEnd) + 1n;
+    batchMetrics.fromBlock = fromBlock;
 
     // Node selection
     const shouldUseArchiveNode =
@@ -192,6 +249,7 @@ export abstract class AbstractPoRepIndexerRunner<
     const selectedNode = shouldUseArchiveNode
       ? this.archiveNodeClient
       : this.recentNodeClient;
+    batchMetrics.nodeType = shouldUseArchiveNode ? 'archive' : 'recent';
 
     // Block finality check
     const finalizedHeightMaxDifference = this.configService.get(
@@ -231,17 +289,20 @@ export abstract class AbstractPoRepIndexerRunner<
       1n,
       initialBatchBlockSize / 2n ** BigInt(timeoutCount),
     );
+    batchMetrics.batchBlockSize = batchBlockSize;
     const blockDifference = maxToBlock - fromBlock;
     const toBlock =
       blockDifference >= batchBlockSize
         ? fromBlock + batchBlockSize - 1n
         : maxToBlock;
+    batchMetrics.toBlock = toBlock;
 
     // Logs retrieval
     this.logger.log(
       `Fetching logs in block range [${fromBlock.toString()}-${toBlock.toString()}] using ${shouldUseArchiveNode ? '"Archive Node"' : '"Recent Node"'}`,
     );
 
+    const readStart = performance.now();
     const logs = await selectedNode.getLogs({
       address: this.getOriginAddresses(),
       events: this.getEventTypes(),
@@ -255,7 +316,9 @@ export abstract class AbstractPoRepIndexerRunner<
 
     // DB Updates
     const changes = await this.getChanges(logsSorted);
+    batchMetrics.changesReadDurationMs = performance.now() - readStart;
 
+    const writeStart = performance.now();
     await this.queryBuilder.transaction().execute(async (tx) => {
       if (versionChanged) {
         await this.cleanup(tx);
@@ -276,6 +339,7 @@ export abstract class AbstractPoRepIndexerRunner<
         })
         .execute();
     });
+    batchMetrics.changesWriteDurationMs = performance.now() - writeStart;
 
     // Sync exhaustion
     const keepRunning = recentHead !== toBlock;

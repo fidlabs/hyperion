@@ -1,6 +1,7 @@
 import { ConsoleLogger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { Logger } from 'nestjs-pino';
 import * as packageJson from '../package.json';
 import { AppModule } from './app.module';
 
@@ -32,6 +33,7 @@ process.on('unhandledRejection', exitOnFatalError('Unhandled rejection'));
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger: logger });
+  app.useLogger(app.get(Logger));
   app.enableShutdownHooks();
   app.enableCors();
   app.useGlobalPipes(

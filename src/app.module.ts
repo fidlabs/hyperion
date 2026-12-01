@@ -7,6 +7,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { TerminusModule } from '@nestjs/terminus';
 import axios from 'axios';
 import axiosBetterStacktrace from 'axios-better-stacktrace';
+import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './controller/app/app.controller';
 import { ClientsController } from './controller/clients/clients.controller';
 import { FilecoinPayController } from './controller/filecoin-pay/filecoin-pay.controller';
@@ -32,6 +33,16 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
 
 @Module({
   imports: [
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: process.env.NODE_ENV === 'test' ? 'silent' : 'debug',
+        formatters: {
+          level(label) {
+            return { level: label };
+          },
+        },
+      },
+    }),
     ConfigModule.forRoot(),
     ScheduleModule.forRoot(),
     HttpModule.register({ timeout: 5000 }), // 5 seconds
