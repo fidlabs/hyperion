@@ -480,6 +480,13 @@ export class PoRepProvidersListEntry {
     description: 'Block at which provider was registered',
   })
   registeredAtBlock: string;
+
+  @ApiProperty({
+    description:
+      'Date of the most recently proposed provider deal. Null if provider has no deals.',
+    nullable: true,
+  })
+  lastDealAt: Date | null;
 }
 
 export class PoRepProvidersList {
