@@ -324,6 +324,8 @@ export class PoRepService {
             result.last_deal_epoch !== null
               ? this.epochToDate(BigInt(result.last_deal_epoch))
               : null,
+          onboardedDatasetsCount:
+            stringToNumber(result.onboarded_datasets_count) ?? 0,
         };
       }),
       pagination: {

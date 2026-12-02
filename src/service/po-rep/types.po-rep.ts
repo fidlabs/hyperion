@@ -487,6 +487,12 @@ export class PoRepProvidersListEntry {
     nullable: true,
   })
   lastDealAt: Date | null;
+
+  @ApiProperty({
+    description: `Count of datasets onboarded by the provider, i.e. unique
+      client and manifest hash pairs of deals with activated rail`,
+  })
+  onboardedDatasetsCount: number;
 }
 
 export class PoRepProvidersList {
