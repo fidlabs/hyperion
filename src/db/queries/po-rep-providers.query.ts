@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { F0Id } from 'src/utils/utils';
 import { PoRepDealState } from '../auto-generated/enums';
 import { QueryBuilder } from '../query-builder';
@@ -21,6 +22,7 @@ export function createPoRepProvidersQuery(
   return qb
     .selectFrom('po_rep_storage_provider as p')
     .leftJoin('po_rep_deal as d', 'd.providerId', 'p.providerId')
+    .leftJoin('filecoin_pay_rail as r', 'r.railId', 'd.railId')
     .select((eb) => [
       'p.providerId as provider_id',
       'p.paused',
@@ -37,6 +39,13 @@ export function createPoRepProvidersQuery(
         ])
         .as('active_deals_count'),
       eb.fn.max('d.proposedAtBlock').as('last_deal_epoch'),
+      eb.fn
+        .count<string>(
+          sql`(${eb.ref('d.client')}, ${eb.ref('d.manifestHash')})`,
+        )
+        .distinct()
+        .filterWhere('r.activatedAtBlock', '>', '0')
+        .as('onboarded_datasets_count'),
     ])
     .where((eb) =>
       createGenericStringFilter(
