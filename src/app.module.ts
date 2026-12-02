@@ -17,7 +17,7 @@ import { DbModule } from './db/db.module';
 import { PrismaService } from './db/prisma.service';
 import { IpniAdvertisementFetcherJobService } from './jobs/ipni-advertisement-fetcher-job/ipni-advertisement-fetcher-job.service';
 import { ErrorHandlerMiddleware } from './middleware/error-handler.middleware';
-import { PoRepIndexerModule } from './po-rep-indexer';
+import { FilecoinIndexerModule } from './filecoin-indexer';
 import { PrometheusMetricModule } from './prometheus';
 import { CidContactService } from './service/cid-contact/cid-contact.service';
 import { ClientsService } from './service/clients/clients.service';
@@ -55,7 +55,7 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
     TerminusModule.forRoot(),
     PrometheusMetricModule,
     DbModule,
-    PoRepIndexerModule,
+    FilecoinIndexerModule,
   ],
   controllers: [
     PoRepController,

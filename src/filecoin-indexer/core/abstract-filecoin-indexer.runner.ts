@@ -14,18 +14,17 @@ import {
 } from 'src/db';
 import { compareNullableNumber, maxBigInt } from 'src/utils/utils';
 import { AbiEvent, Address, GetLogsReturnType, Log, TimeoutError } from 'viem';
-import { DealManifestService } from '../deal-manifest.service';
 import {
   ARCHIVE_NODE_CLIENT,
   RECENT_NODE_CLIENT,
-} from '../po-rep-indexer.constants';
+} from './filecoin-indexer.constants';
 import {
   IndexerBatchMetrics,
   IndexerBatchResultContext,
-  PoRepConfig,
-  PoRepPublicClient,
-} from '../po-rep-indexer.types';
-import { RpcMetricsContext } from '../rpc-metrics-context.service';
+  FilecoinIndexerConfig,
+  FilecoinPublicClient,
+} from './filecoin-indexer.types';
+import { RpcMetricsContext } from './rpc-metrics-context.service';
 
 export type LogsForEvents<EventType extends AbiEvent> = GetLogsReturnType<
   undefined,
@@ -36,7 +35,7 @@ export type LogsForEvents<EventType extends AbiEvent> = GetLogsReturnType<
 >;
 
 @Injectable()
-export abstract class AbstractPoRepIndexerRunner<
+export abstract class AbstractFilecoinIndexerRunner<
   EventType extends AbiEvent = AbiEvent,
   Changes = LogsForEvents<EventType>,
 > implements OnApplicationBootstrap {
@@ -78,14 +77,16 @@ export abstract class AbstractPoRepIndexerRunner<
   private isRunning: boolean = false;
 
   constructor(
-    protected readonly configService: ConfigService<PoRepConfig, true>,
+    protected readonly configService: ConfigService<
+      FilecoinIndexerConfig,
+      true
+    >,
     protected readonly schedulerRegistry: SchedulerRegistry,
     @InjectQueryBuilder() protected readonly queryBuilder: QueryBuilder,
     @Inject(RECENT_NODE_CLIENT)
-    protected readonly recentNodeClient: PoRepPublicClient,
+    protected readonly recentNodeClient: FilecoinPublicClient,
     @Inject(ARCHIVE_NODE_CLIENT)
-    protected readonly archiveNodeClient: PoRepPublicClient,
-    protected readonly dealManifestService: DealManifestService,
+    protected readonly archiveNodeClient: FilecoinPublicClient,
     protected readonly rpcMetricsContext: RpcMetricsContext,
   ) {
     this.logger = new Logger(this.getName());

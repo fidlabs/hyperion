@@ -1,3 +1,5 @@
+import { Inject } from '@nestjs/common';
+import { DealManifestService } from './deal-manifest.service';
 import { type InsertObject, type Updateable, type UpdateResult } from 'kysely';
 import { chunk, groupBy, last, uniqBy } from 'lodash';
 import { type DB, type TransactionContext } from 'src/db';
@@ -11,15 +13,17 @@ import {
   type ReadContractReturnType,
   zeroAddress,
 } from 'viem';
-import PoRepMarketABI from '../abis/po-rep-market.abi';
-import SPRegistryABI from '../abis/sp-registry.abi';
-import { PO_REP_ORIGIN_BLOCK } from '../po-rep-indexer.constants';
-import { UnknownDealTypeError } from '../po-rep-indexer.errors';
+import PoRepMarketABI from './abis/po-rep-market.abi';
+import SPRegistryABI from './abis/sp-registry.abi';
+import { UnknownDealTypeError } from './po-rep.errors';
 import {
   DealManifestResult,
   DealManifestSuccessResult,
-} from '../po-rep-indexer.types';
-import { AbstractPoRepIndexerRunner } from './abstract-po-rep-indexer.runner';
+} from './deal-manifest.types';
+import { AbstractFilecoinIndexerRunner } from '../core/abstract-filecoin-indexer.runner';
+
+// Block in which PoRep v2 contracts were deployed
+const PO_REP_ORIGIN_BLOCK = 6337724n;
 
 const EPOCHS_IN_DAY = 2880n;
 
@@ -171,10 +175,13 @@ function assertRowUpdated(result: UpdateResult, message: string) {
   }
 }
 
-export class PoRepProvidersAndDealsIndexerRunner extends AbstractPoRepIndexerRunner<
+export class PoRepProvidersAndDealsIndexerRunner extends AbstractFilecoinIndexerRunner<
   EventType,
   Changes
 > {
+  @Inject(DealManifestService)
+  private readonly dealManifestService!: DealManifestService;
+
   public getName(): string {
     return PoRepProvidersAndDealsIndexerRunner.name;
   }

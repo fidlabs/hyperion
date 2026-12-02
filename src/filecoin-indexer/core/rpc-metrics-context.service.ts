@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { RpcMetrics } from './po-rep-indexer.types';
+import { RpcMetrics } from './filecoin-indexer.types';
 
 @Injectable()
 export class RpcMetricsContext {

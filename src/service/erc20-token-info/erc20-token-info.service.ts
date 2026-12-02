@@ -1,6 +1,6 @@
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable } from '@nestjs/common';
-import { PoRepPublicClient, RECENT_NODE_CLIENT } from 'src/po-rep-indexer';
+import { FilecoinPublicClient, RECENT_NODE_CLIENT } from 'src/filecoin-indexer';
 import { Cacheable } from 'src/utils/cacheable';
 import {
   type Address,
@@ -20,7 +20,7 @@ export class ERC20TokenInfoService {
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     @Inject(RECENT_NODE_CLIENT)
-    private readonly recentNodeClient: PoRepPublicClient,
+    private readonly recentNodeClient: FilecoinPublicClient,
   ) {}
 
   @Cacheable() // Cache permanently, symbol does not change

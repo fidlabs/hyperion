@@ -6,16 +6,16 @@ import {
   DEAL_MANIFEST_NESTED_SCHEMA,
   DEAL_MANIFEST_PIECES_LIST_SCHEMA,
   DEAL_MANIFEST_SCHEMA,
-} from './po-rep-indexer.constants';
+} from './deal-manifest.schema';
 import {
   CachedManifestInvalidError,
   CachedManifestLocationMismatchError,
-} from './po-rep-indexer.errors';
+} from './po-rep.errors';
 import {
   DealManifest,
   DealManifestPiece,
   DealManifestResult,
-} from './po-rep-indexer.types';
+} from './deal-manifest.types';
 
 // Manifest locations are chosen by whoever proposes the deal, so the fetch must
 // not be able to hang the indexer or exhaust memory.

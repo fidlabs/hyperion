@@ -3,28 +3,28 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { DiscoveryModule, DiscoveryService } from '@nestjs/core';
 import { DbModule } from '../db/db.module';
 import { PrismaService } from '../db/prisma.service';
-import { DealManifestService } from './deal-manifest.service';
+import { DealManifestService } from './po-rep/deal-manifest.service';
 import {
   ARCHIVE_NODE_CLIENT,
   RECENT_NODE_CLIENT,
-} from './po-rep-indexer.constants';
+} from './core/filecoin-indexer.constants';
 import {
-  type PoRepConfig,
-  type PoRepPublicClient,
-} from './po-rep-indexer.types';
+  type FilecoinIndexerConfig,
+  type FilecoinPublicClient,
+} from './core/filecoin-indexer.types';
 import {
   createClientForChainOrThrow,
-  validatePoRepConfig,
-} from './po-rep-indexer.utils';
-import { RpcMetricsContext } from './rpc-metrics-context.service';
-import { AbstractPoRepIndexerRunner } from './runners/abstract-po-rep-indexer.runner';
-import { FilecoinPayIndexerRunner } from './runners/filecoin-pay-indexer.runner';
-import { PoRepProvidersAndDealsIndexerRunner } from './runners/po-rep-providers-and-deals.runner';
+  validateFilecoinIndexerConfig,
+} from './core/filecoin-indexer.utils';
+import { RpcMetricsContext } from './core/rpc-metrics-context.service';
+import { AbstractFilecoinIndexerRunner } from './core/abstract-filecoin-indexer.runner';
+import { FilecoinPayIndexerRunner } from './filecoin-pay/filecoin-pay-indexer.runner';
+import { PoRepProvidersAndDealsIndexerRunner } from './po-rep/po-rep-indexer.runner';
 
-const recentNodeClient: FactoryProvider<PoRepPublicClient> = {
+const recentNodeClient: FactoryProvider<FilecoinPublicClient> = {
   provide: RECENT_NODE_CLIENT,
   useFactory: (
-    configService: ConfigService<PoRepConfig, true>,
+    configService: ConfigService<FilecoinIndexerConfig, true>,
     rpcMetricsContext: RpcMetricsContext,
   ) => {
     return createClientForChainOrThrow({
@@ -37,10 +37,10 @@ const recentNodeClient: FactoryProvider<PoRepPublicClient> = {
   inject: [ConfigService, RpcMetricsContext],
 };
 
-const archiveNodeClient: FactoryProvider<PoRepPublicClient> = {
+const archiveNodeClient: FactoryProvider<FilecoinPublicClient> = {
   provide: ARCHIVE_NODE_CLIENT,
   useFactory: (
-    configService: ConfigService<PoRepConfig, true>,
+    configService: ConfigService<FilecoinIndexerConfig, true>,
     rpcMetricsContext: RpcMetricsContext,
   ) => {
     return createClientForChainOrThrow({
@@ -56,7 +56,7 @@ const archiveNodeClient: FactoryProvider<PoRepPublicClient> = {
 @Module({
   imports: [
     ConfigModule.forRoot({
-      validate: validatePoRepConfig,
+      validate: validateFilecoinIndexerConfig,
     }),
     DiscoveryModule,
     DbModule,
@@ -72,7 +72,7 @@ const archiveNodeClient: FactoryProvider<PoRepPublicClient> = {
   ],
   exports: [recentNodeClient, archiveNodeClient],
 })
-export class PoRepIndexerModule implements OnModuleInit {
+export class FilecoinIndexerModule implements OnModuleInit {
   constructor(private readonly discoveryService: DiscoveryService) {}
 
   onModuleInit() {
@@ -82,8 +82,10 @@ export class PoRepIndexerModule implements OnModuleInit {
         return provider.instance;
       })
       .filter(
-        (providerInstance): providerInstance is AbstractPoRepIndexerRunner => {
-          return providerInstance instanceof AbstractPoRepIndexerRunner;
+        (
+          providerInstance,
+        ): providerInstance is AbstractFilecoinIndexerRunner => {
+          return providerInstance instanceof AbstractFilecoinIndexerRunner;
         },
       )
       .map((providerInstance) => providerInstance.getName())
@@ -93,7 +95,7 @@ export class PoRepIndexerModule implements OnModuleInit {
 
     if (indexerRunnersDuplicateNames.length > 0) {
       throw new TypeError(
-        `Multiple PoRep indexer runners with same names found: ${indexerRunnersDuplicateNames.join(', ')}`,
+        `Multiple Filecoin indexer runners with same names found: ${indexerRunnersDuplicateNames.join(', ')}`,
       );
     }
   }
