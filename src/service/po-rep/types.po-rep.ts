@@ -682,6 +682,11 @@ export interface PoRepRevenueHistoryEntry {
   revenueUSD: number;
 }
 
+export interface PoRepFeeShareHistoryEntry {
+  date: string;
+  feeShare: number | null;
+}
+
 export type PoRepClientWalletStatus =
   'funded' | 'low_balance' | 'empty' | 'not_set_up';
 
