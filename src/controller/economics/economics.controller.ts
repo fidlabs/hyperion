@@ -10,6 +10,7 @@ import { EconomicsService } from 'src/service/economics/economics.service';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
 import { ControllerBase } from '../base/controller-base';
 import {
+  EconomicsFeeShareHistoryEntry,
   EconomicsHistoryRequest,
   EconomicsRails,
   EconomicsRailsRequest,
@@ -60,6 +61,43 @@ export class EconomicsController extends ControllerBase {
       return {
         date: entry.date,
         revenueUSD: this.fcssOnly(entry.revenueUSD),
+      };
+    });
+  }
+
+  @Get('/fee-share-history')
+  @ApiOperation({
+    summary:
+      'Get history of fee share of settlements on Filecoin Pay rails, starting from the period start',
+  })
+  @ApiOkResponse({
+    type: [EconomicsFeeShareHistoryEntry],
+  })
+  @ApiBadRequestResponse({
+    description: 'Query parameters validation error',
+  })
+  @ApiNotImplementedResponse({
+    description: 'History for FWSS is not implemented yet',
+  })
+  public async getFeeShareHistory(
+    @Query()
+    {
+      period = '30d',
+      service = 'all',
+      windowSize = 'month',
+    }: EconomicsHistoryRequest,
+  ): Promise<EconomicsFeeShareHistoryEntry[]> {
+    this.validateServiceImplemented(service);
+
+    const fcss = await this.poRepService.getFeeShareHistory(
+      this.getStatisticsPeriods(period).current.periodStart,
+      windowSize,
+    );
+
+    return fcss.map((entry) => {
+      return {
+        date: entry.date,
+        feeShare: this.fcssOnlyWithoutTotal(entry.feeShare),
       };
     });
   }

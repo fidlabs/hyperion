@@ -78,6 +78,7 @@ import {
   PoRepProviderStatus,
   PoRepProviderStorageStatistics,
   PoRepReturningClientsHistoryEntry,
+  PoRepFeeShareHistoryEntry,
   PoRepRevenueHistoryEntry,
   PoRepSLIComplianceHistoryEntry,
   PoRepSLIComplianceHistoryParameters,
@@ -809,12 +810,70 @@ export class PoRepService {
     return this.filterHistoryFromPeriodStart(history, periodStart, windowSize);
   }
 
-  public async getDealsPaymentsSummaryHistory({
+  public async getFeeShareHistory(
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<PoRepFeeShareHistoryEntry[]> {
+    const [totalHistory, netHistory] = await Promise.all([
+      this.getDealsPaymentsVolumeHistory({
+        netAmounts: 'false',
+        windowSize: windowSize,
+      }),
+      this.getDealsPaymentsVolumeHistory({
+        netAmounts: 'true',
+        windowSize: windowSize,
+      }),
+    ]);
+    const history = totalHistory.map((totalEntry, index) => {
+      const netVolumeUSD = netHistory[index].volumeUSD;
+
+      return {
+        date: totalEntry.date,
+        feeShare: totalEntry.volumeUSD.greaterThan(0)
+          ? totalEntry.volumeUSD
+              .sub(netVolumeUSD)
+              .div(totalEntry.volumeUSD)
+              .toNumber()
+          : null,
+      };
+    });
+
+    return this.filterHistoryFromPeriodStart(history, periodStart, windowSize);
+  }
+
+  public async getDealsPaymentsSummaryHistory(
+    parameters: PoRepDealsPaymentsHistoryParameters,
+  ): Promise<PoRepDealsPaymentsHistoryEntry[]> {
+    const volumeHistory = await this.getDealsPaymentsVolumeHistory(parameters);
+
+    return volumeHistory.reduce<PoRepDealsPaymentsHistoryEntry[]>(
+      (result, { date, volumeUSD }, index) => {
+        const previousEntry = index === 0 ? undefined : result.at(index - 1);
+        const previousTotalUSD = previousEntry
+          ? Decimal(previousEntry.cumulativeTotalUSD)
+          : Decimal(0);
+
+        const nextEntry: PoRepDealsPaymentsHistoryEntry = {
+          date: date,
+          volumeUSD: volumeUSD.toDecimalPlaces(2).toNumber(),
+          cumulativeTotalUSD: previousTotalUSD
+            .add(volumeUSD)
+            .toDecimalPlaces(2)
+            .toNumber(),
+        };
+
+        return [...result, nextEntry];
+      },
+      [],
+    );
+  }
+
+  private async getDealsPaymentsVolumeHistory({
     netAmounts = 'true',
     providerId = null,
     windowSize = 'day',
   }: PoRepDealsPaymentsHistoryParameters): Promise<
-    PoRepDealsPaymentsHistoryEntry[]
+    { date: string; volumeUSD: PrismaRuntime.Decimal }[]
   > {
     const earliestDeal = await this.prismaService.po_rep_deal.findFirst({
       orderBy: {
@@ -863,9 +922,7 @@ export class PoRepService {
       (item) => DateTime.fromJSDate(item.window_start).toISODate(),
     );
 
-    return [...new Array(entriesCount)].reduce<
-      PoRepDealsPaymentsHistoryEntry[]
-    >((result, _, index) => {
+    return [...new Array(entriesCount)].map((_, index) => {
       const entryDate = startDate.plus({ [windowSize]: index });
       const entryISODate = entryDate.toISODate();
       const dataForWindow = dataByWindow[entryISODate] ?? [];
@@ -894,22 +951,11 @@ export class PoRepService {
         Decimal(0),
       );
 
-      const previousEntry = index === 0 ? undefined : result.at(index - 1);
-      const previousTotalUSD = previousEntry
-        ? Decimal(previousEntry.cumulativeTotalUSD)
-        : Decimal(0);
-
-      const nextEntry: PoRepDealsPaymentsHistoryEntry = {
+      return {
         date: entryISODate,
-        volumeUSD: windowVolumeUSD.toDecimalPlaces(2).toNumber(),
-        cumulativeTotalUSD: previousTotalUSD
-          .add(windowVolumeUSD)
-          .toDecimalPlaces(2)
-          .toNumber(),
+        volumeUSD: windowVolumeUSD,
       };
-
-      return [...result, nextEntry];
-    }, []);
+    });
   }
 
   public async getProviderComplianceStatistics(

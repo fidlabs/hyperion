@@ -7,6 +7,7 @@ import {
 } from 'src/service/po-rep/types.po-rep';
 import {
   ServiceType,
+  ServiceTypeSplitValue,
   ServiceTypeValue,
   StatisticsRequest,
 } from '../base/types.controller-base';
@@ -27,6 +28,21 @@ export class EconomicsRevenueHistoryEntry {
       window, in USD, before fees. One-time payments are not included.`,
   })
   revenueUSD: ServiceTypeValue;
+}
+
+export class EconomicsFeeShareHistoryEntry {
+  @ApiProperty({
+    description: 'Window start ISO date (UTC)',
+  })
+  date: string;
+
+  @ApiProperty({
+    description: `Share of the total amount settled on Filecoin Pay rails of
+      deals in the window that is not paid out as net amount, calculated as
+      (total - net) / total. Null when nothing was settled in the window.
+      One-time payments are not included.`,
+  })
+  feeShare: ServiceTypeSplitValue;
 }
 
 export class EconomicsRailsRequest extends IntersectionType(
