@@ -75,6 +75,7 @@ import {
   PoRepProvidersStatistics,
   PoRepProvidersList,
   PoRepProvidersListParameters,
+  PoRepProviderStatus,
   PoRepProviderStorageStatistics,
   PoRepReturningClientsHistoryEntry,
   PoRepSLIComplianceHistoryEntry,
@@ -117,6 +118,7 @@ interface DealsComplianceWindow {
 
 const Decimal = PrismaRuntime.Decimal;
 const topClientsCount = 10;
+const degradedProviderSlaThreshold = 0.75;
 
 @Injectable()
 export class PoRepService {
@@ -298,20 +300,35 @@ export class PoRepService {
       resultsQuery = resultsQuery.limit(limit).offset((page - 1) * limit);
     }
 
-    const [results, countResult] = await Promise.all([
+    const periodEnd = DateTime.utc();
+    const [results, countResult, dealsCompliance] = await Promise.all([
       resultsQuery.execute(),
       this.queryBuilder
         .selectFrom(baseQuery.as('p'))
         .select((eb) => [eb.fn.countAll().as('count')])
         .executeTakeFirstOrThrow(),
+      this.getPeriodDealsCompliance(periodEnd.minus({ days: 30 }), periodEnd),
     ]);
 
     const totalCount = stringToNumber(countResult.count.toString()) ?? 0;
+    const providersDealsCompliance = groupBy(
+      dealsCompliance,
+      (item) => item.deal.providerId,
+    );
 
     return {
       data: results.map((result) => {
+        const averageSla = this.getAverageSla(
+          providersDealsCompliance[result.provider_id] ?? [],
+        );
+
         return {
           providerId: F0Id.from(result.provider_id).toString(),
+          status: this.getProviderStatus(
+            result.paused,
+            result.blocked,
+            averageSla,
+          ),
           paused: result.paused,
           blocked: result.blocked,
           availableBytes: result.available_bytes,
@@ -326,6 +343,7 @@ export class PoRepService {
               : null,
           onboardedDatasetsCount:
             stringToNumber(result.onboarded_datasets_count) ?? 0,
+          averageSla: averageSla,
         };
       }),
       pagination: {
@@ -1665,6 +1683,26 @@ export class PoRepService {
 
   private getSlaTarget(): number {
     return this.configService.get('PO_REP_SLA_TARGET', { infer: true });
+  }
+
+  private getProviderStatus(
+    paused: boolean,
+    blocked: boolean,
+    averageSla: number | null,
+  ): PoRepProviderStatus {
+    if (blocked) {
+      return PoRepProviderStatus.BLOCKED;
+    }
+
+    if (paused) {
+      return PoRepProviderStatus.PAUSED;
+    }
+
+    if (averageSla !== null && averageSla < degradedProviderSlaThreshold) {
+      return PoRepProviderStatus.DEGRADED;
+    }
+
+    return PoRepProviderStatus.ACTIVE;
   }
 
   private getAverageSla(dealsCompliance: DealCompliance[]): number | null {
