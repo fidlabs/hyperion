@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.0](https://github.com/fidlabs/hyperion/compare/v1.4.0...v1.5.0) (2026-12-02)
+
+
+### Features
+
+* add last deal date to PoRep providers list ([aaf5528](https://github.com/fidlabs/hyperion/commit/aaf5528dd817b0f32ae6bcb87df561ec6a9c0169))
+* add onboarded datasets count to PoRep providers list ([33f0a61](https://github.com/fidlabs/hyperion/commit/33f0a6148ffe0c1fff0ca2f50f08a28832124cfa))
+* add status with degraded state to PoRep providers list ([6448e73](https://github.com/fidlabs/hyperion/commit/6448e73499f32ac72952e7d0068506ccf33306ce))
+
+
+### Maintenance
+
+* **deps:** bump /workflow dependencies ([4d4b5a9](https://github.com/fidlabs/hyperion/commit/4d4b5a91db33188c18ccbea840ca6022d2609a7f))
+* **deps:** bump googleapis/release-please-action from 4 to 5 ([4d4b5a9](https://github.com/fidlabs/hyperion/commit/4d4b5a91db33188c18ccbea840ca6022d2609a7f))
+
 ## [1.4.0](https://github.com/fidlabs/hyperion/compare/v1.3.1...v1.4.0) (2026-12-01)
 
 
