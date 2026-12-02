@@ -1,7 +1,7 @@
 import { HttpModule, HttpService } from '@nestjs/axios';
 import { CacheInterceptor, CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TerminusModule } from '@nestjs/terminus';
@@ -32,17 +32,23 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
 
 @Module({
   imports: [
-    LoggerModule.forRoot({
-      pinoHttp: {
-        level: process.env.NODE_ENV === 'test' ? 'silent' : 'debug',
-        formatters: {
-          level(label) {
-            return { level: label };
+    ConfigModule.forRoot(),
+    LoggerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        pinoHttp: {
+          level:
+            config.get<string>('LOG_LEVEL') ||
+            (config.get('NODE_ENV') === 'test' ? 'silent' : 'debug'),
+          formatters: {
+            level(label) {
+              return { level: label };
+            },
           },
         },
-      },
+      }),
     }),
-    ConfigModule.forRoot(),
     ScheduleModule.forRoot(),
     HttpModule.register({ timeout: 5000 }), // 5 seconds
     CacheModule.register({ ttl: 1000 * 60, max: 100000 }), // 1 minute
