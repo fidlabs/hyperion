@@ -439,11 +439,27 @@ export class PoRepProvidersListParameters extends PaginationParameters {
   active?: 'true' | 'false';
 }
 
+export enum PoRepProviderStatus {
+  ACTIVE = 'active',
+  DEGRADED = 'degraded',
+  PAUSED = 'paused',
+  BLOCKED = 'blocked',
+}
+
 export class PoRepProvidersListEntry {
   @ApiProperty({
     description: 'Storage provider ID',
   })
   providerId: string;
+
+  @ApiProperty({
+    description: `Provider status. ${PoRepProviderStatus.BLOCKED} and
+      ${PoRepProviderStatus.PAUSED} take precedence, otherwise provider is
+      ${PoRepProviderStatus.DEGRADED} when its average SLA over the last 30 days
+      is below 75%, and ${PoRepProviderStatus.ACTIVE} in any other case.`,
+    enum: PoRepProviderStatus,
+  })
+  status: PoRepProviderStatus;
 
   @ApiProperty({
     description: 'Flag telling if provider is paused',
@@ -493,6 +509,14 @@ export class PoRepProvidersListEntry {
       client and manifest hash pairs of deals with activated rail`,
   })
   onboardedDatasetsCount: number;
+
+  @ApiProperty({
+    description: `Average SLA of provider deals over the last 30 days (0-1).
+      Null if there are no measurements in that period.`,
+    type: Number,
+    nullable: true,
+  })
+  averageSla: number | null;
 }
 
 export class PoRepProvidersList {
