@@ -20,11 +20,7 @@ export function createPoRepProvidersQuery(
 ) {
   return qb
     .selectFrom('po_rep_storage_provider as p')
-    .leftJoin('po_rep_deal as d', (join) =>
-      join
-        .onRef('d.providerId', '=', 'p.providerId')
-        .on('d.state', 'in', [PoRepDealState.ACCEPTED, PoRepDealState.ACTIVE]),
-    )
+    .leftJoin('po_rep_deal as d', 'd.providerId', 'p.providerId')
     .select((eb) => [
       'p.providerId as provider_id',
       'p.paused',
@@ -33,7 +29,14 @@ export function createPoRepProvidersQuery(
       'p.committedBytes as committed_bytes',
       'p.pendingBytes as pending_bytes',
       'p.registeredAtBlock as registered_at_block',
-      eb.fn.count('d.dealId').as('active_deals_count'),
+      eb.fn
+        .count('d.dealId')
+        .filterWhere('d.state', 'in', [
+          PoRepDealState.ACCEPTED,
+          PoRepDealState.ACTIVE,
+        ])
+        .as('active_deals_count'),
+      eb.fn.max('d.proposedAtBlock').as('last_deal_epoch'),
     ])
     .where((eb) =>
       createGenericStringFilter(

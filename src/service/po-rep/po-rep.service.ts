@@ -320,6 +320,10 @@ export class PoRepService {
           activeDealsCount:
             stringToNumber(result.active_deals_count.toString()) ?? 0,
           registeredAtBlock: result.registered_at_block,
+          lastDealAt:
+            result.last_deal_epoch !== null
+              ? this.epochToDate(BigInt(result.last_deal_epoch))
+              : null,
         };
       }),
       pagination: {
