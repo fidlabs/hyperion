@@ -1,13 +1,20 @@
 import { Cache, CACHE_MANAGER, CacheTTL } from '@nestjs/cache-manager';
-import { dateToFilecoinBlockHeight } from 'src/utils/utils';
+import { ConfigService } from '@nestjs/config';
+import type { PoRepConfig } from 'src/po-rep-indexer/po-rep-indexer.types';
+import { dateToFilecoinBlockHeight, stringToNumber } from 'src/utils/utils';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
 import { uniq } from 'lodash';
+import { InjectQueryBuilder, type QueryBuilder } from 'src/db';
 import { PrismaService } from 'src/db/prisma.service';
 import { ERC20TokenInfoService } from 'src/service/erc20-token-info/erc20-token-info.service';
-import { ControllerBase } from '../base/controller-base';
+import {
+  ControllerBase,
+  StatisticsPeriodBoundaries,
+} from '../base/controller-base';
 import {
   PaginationInfoRequest,
   GetStorageProvidersStatisticsRequest,
+  ServiceType,
 } from '../base/types.controller-base';
 
 import {
@@ -16,7 +23,6 @@ import {
   Get,
   Inject,
   NotFoundException,
-  NotImplementedException,
   Param,
   PipeTransform,
   Query,
@@ -35,6 +41,7 @@ import {
   GetFilecoinPayRailPaymentsResponse,
   GetFilecoinPayRailsResponse,
   GetTransactionsCountResponse,
+  TransactionsCountStatistics,
 } from './types.filecoin-pay';
 
 class BigIntTransform implements PipeTransform<string, bigint> {
@@ -55,6 +62,8 @@ export class FilecoinPayController extends ControllerBase {
     private readonly prismaService: PrismaService,
     private readonly tokenInfoService: ERC20TokenInfoService,
     private readonly poRepService: PoRepService,
+    @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
+    private readonly configService: ConfigService<PoRepConfig, true>,
   ) {
     super();
   }
@@ -93,6 +102,7 @@ export class FilecoinPayController extends ControllerBase {
         this.tokenInfoService.getTokenDecimals(tokenAddress),
       ]);
     });
+
     const tokenInfoResponses = await Promise.all(tokenInfoRequests);
     const tokensMap = tokenInfoResponses.reduce((result, tokenInfo) => {
       const [address, symbol, decimals] = tokenInfo;
@@ -273,9 +283,80 @@ export class FilecoinPayController extends ControllerBase {
     );
   }
 
+  private __getTransactionsCountQuery(period: StatisticsPeriodBoundaries) {
+    const config = { testnet: this.poRepService.isTestnet() };
+    const endBlock = dateToFilecoinBlockHeight(period.end.toJSDate(), config);
+    const query = this.queryBuilder
+      .selectFrom('filecoin_pay_payment as p')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('p.createdAtBlock', '<', endBlock.toString());
+
+    if (!period.start) return query;
+
+    const startBlock = dateToFilecoinBlockHeight(
+      period.start.toJSDate(),
+      config,
+    );
+
+    return query.where('p.createdAtBlock', '>=', startBlock.toString());
+  }
+
+  private async _getFcssTransactionsCount(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<number> {
+    const { count } = await this.__getTransactionsCountQuery(period)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('po_rep_deal as d')
+            .select('d.railId')
+            .whereRef('d.railId', '=', 'p.railId'),
+        ),
+      )
+      .executeTakeFirstOrThrow();
+
+    return stringToNumber(count.toString());
+  }
+
+  private async _getFwssTransactionsCount(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<number> {
+    const operator = this.configService
+      .get('FWSS_PROXY_CONTRACT_ADDRESS', { infer: true })
+      .toLowerCase();
+
+    const { count } = await this.__getTransactionsCountQuery(period)
+      .innerJoin('filecoin_pay_rail as r', 'r.railId', 'p.railId')
+      .where((eb) => eb.fn<string>('lower', ['r.operator']), '=', operator)
+      .executeTakeFirstOrThrow();
+
+    return stringToNumber(count.toString());
+  }
+
+  private async _getTransactionsCountForPeriod(
+    period: StatisticsPeriodBoundaries,
+    service: ServiceType,
+  ): Promise<TransactionsCountStatistics> {
+    const [fcss, fwss] = await Promise.all([
+      service === 'fwss' ? null : this._getFcssTransactionsCount(period),
+      service === 'fcss' ? null : this._getFwssTransactionsCount(period),
+    ]);
+
+    return {
+      periodStart: period.start?.toJSDate() ?? null,
+      periodEnd: period.end.toJSDate(),
+      fcss: fcss,
+      fwss: fwss,
+      total: (fcss ?? 0) + (fwss ?? 0),
+    };
+  }
+
   @Get('/transactions/count')
   @ApiOperation({
-    summary: 'Get number of Filecoin Pay payment transactions',
+    summary: 'Get number of Filecoin Pay payment events for each service',
+    description:
+      'Number of Filecoin Pay payment events (settlements and one-time payments) for each service, ' +
+      'for the given period.',
   })
   @ApiOkResponse({
     type: GetTransactionsCountResponse,
@@ -285,77 +366,20 @@ export class FilecoinPayController extends ControllerBase {
     @Query()
     { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
   ): Promise<GetTransactionsCountResponse> {
-    if (service === 'fwss') {
-      throw new NotImplementedException(
-        'Statistics for FWSS are not implemented yet',
-      );
-    }
-
-    const isTestnet = this.poRepService.isTestnet();
     const periods = this.getStatisticsPeriods(period);
 
-    const currentFcssCount =
-      await this.prismaService.filecoin_pay_payment.count({
-        where: {
-          createdAtBlock: {
-            ...(periods.current.start && {
-              gte: BigInt(
-                dateToFilecoinBlockHeight(periods.current.start.toJSDate(), {
-                  testnet: isTestnet,
-                }),
-              ),
-            }),
-            lt: BigInt(
-              dateToFilecoinBlockHeight(periods.current.end.toJSDate(), {
-                testnet: isTestnet,
-              }),
-            ),
-          },
-        },
-      });
-
-    const currentFwssCount = null;
-
-    const previousFcssCount = periods.previous
-      ? await this.prismaService.filecoin_pay_payment.count({
-          where: {
-            createdAtBlock: {
-              gte: BigInt(
-                dateToFilecoinBlockHeight(periods.previous.start.toJSDate(), {
-                  testnet: isTestnet,
-                }),
-              ),
-              lt: BigInt(
-                dateToFilecoinBlockHeight(periods.previous.end.toJSDate(), {
-                  testnet: isTestnet,
-                }),
-              ),
-            },
-          },
-        })
-      : null;
-
-    const previousFwssCount = null;
+    const [current, previous] = await Promise.all([
+      this._getTransactionsCountForPeriod(periods.current, service),
+      periods.previous
+        ? this._getTransactionsCountForPeriod(periods.previous, service)
+        : null,
+    ]);
 
     return {
       period: period,
       service: service,
-      current: {
-        periodStart: periods.current.start?.toJSDate() ?? null,
-        periodEnd: periods.current.end.toJSDate(),
-        fcss: currentFcssCount,
-        fwss: currentFwssCount,
-        total: (currentFcssCount ?? 0) + (currentFwssCount ?? 0),
-      },
-      previous: periods.previous
-        ? {
-            periodStart: periods.previous.start?.toJSDate() ?? null,
-            periodEnd: periods.previous.end.toJSDate(),
-            fcss: previousFcssCount,
-            fwss: previousFwssCount,
-            total: (previousFcssCount ?? 0) + (previousFwssCount ?? 0),
-          }
-        : null,
+      current: current,
+      previous: previous,
     };
   }
 }

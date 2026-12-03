@@ -7,7 +7,6 @@ import {
   StatisticsPeriod,
   statisticsPeriods,
 } from '../base/types.controller-base';
-import { ClientsPeriodStatistics } from 'src/controller/clients/types.clients';
 
 class ERC20TokenInfo {
   @ApiProperty({
@@ -208,7 +207,7 @@ export class GetTransactionsCountResponse {
   @ApiProperty({
     description:
       'Statistics for the previous period of the same length, null for "all" period',
-    type: ClientsPeriodStatistics,
+    type: TransactionsCountStatistics,
     nullable: true,
   })
   previous: TransactionsCountStatistics | null;
