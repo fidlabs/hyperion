@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
+import { PoRepDealState, PoRepDealType } from 'src/generated/prisma/enums';
+import { F0Id } from 'src/utils/utils';
+
 import {
   IsBooleanString,
   IsEnum,
@@ -10,8 +13,7 @@ import {
   IsOptional,
   Min,
 } from 'class-validator';
-import { PoRepDealState, PoRepDealType } from '../../generated/prisma/client';
-import { F0Id } from 'src/utils/utils';
+
 import {
   F0IdInput,
   IsBigIntLike,

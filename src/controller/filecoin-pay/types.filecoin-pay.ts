@@ -2,19 +2,14 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional } from 'class-validator';
 import {
+  PaginationInfoResponse,
   PaginationInfoRequest,
-  PaginationInfoResponse,
-} from '../base/types.controller-base';
-import { ApiProperty, IntersectionType } from '@nestjs/swagger';
-import {
-  PaginationInfoResponse,
   ServiceType,
   serviceTypes,
   ServiceTypeValue,
   StatisticsPeriod,
   statisticsPeriods,
 } from '../base/types.controller-base';
-import { ClientsPeriodStatistics } from 'src/controller/clients/types.clients';
 
 export const RAIL_SERVICES = ['fcss', 'fwss', 'other'] as const;
 
@@ -244,7 +239,7 @@ export class GetTransactionsCountResponse {
   @ApiProperty({
     description:
       'Statistics for the previous period of the same length, null for "all" period',
-    type: ClientsPeriodStatistics,
+    type: TransactionsCountStatistics,
     nullable: true,
   })
   previous: TransactionsCountStatistics | null;
