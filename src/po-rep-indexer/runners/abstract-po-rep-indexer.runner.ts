@@ -224,6 +224,7 @@ export abstract class AbstractPoRepIndexerRunner<
     const chainId = BigInt(this.configService.get('PO_REP_CHAIN_ID'));
     const runner = this.getName();
     const version = this.getVersion();
+
     const [recentHead, lastRun] = await Promise.all([
       this.recentNodeClient.getBlockNumber(),
       this.queryBuilder
@@ -241,14 +242,17 @@ export abstract class AbstractPoRepIndexerRunner<
     const fromBlock = versionChanged
       ? this.getOriginBlock()
       : BigInt(lastRun.blockEnd) + 1n;
+
     batchMetrics.fromBlock = fromBlock;
 
     // Node selection
     const shouldUseArchiveNode =
       recentHead - fromBlock >= this.getArchiveNodeThreshold();
+
     const selectedNode = shouldUseArchiveNode
       ? this.archiveNodeClient
       : this.recentNodeClient;
+
     batchMetrics.nodeType = shouldUseArchiveNode ? 'archive' : 'recent';
 
     // Block finality check
@@ -256,6 +260,7 @@ export abstract class AbstractPoRepIndexerRunner<
       'FINALIZED_HEIGHT_MAX_DIFFERENCE',
       { infer: true },
     );
+
     const [currentHeight, finalizedHeight] = await Promise.all([
       selectedNode.getBlockNumber(),
       selectedNode.filecoin
@@ -285,21 +290,27 @@ export abstract class AbstractPoRepIndexerRunner<
           : 'PO_REP_RECENT_NODE_BATCH_BLOCK_SIZE',
         { infer: true },
       ) ?? this.getBatchBlockSize();
+
     const batchBlockSize = maxBigInt(
       1n,
       initialBatchBlockSize / 2n ** BigInt(timeoutCount),
     );
+
     batchMetrics.batchBlockSize = batchBlockSize;
     const blockDifference = maxToBlock - fromBlock;
+
     const toBlock =
       blockDifference >= batchBlockSize
         ? fromBlock + batchBlockSize - 1n
         : maxToBlock;
+
     batchMetrics.toBlock = toBlock;
 
     // Logs retrieval
     this.logger.log(
-      `Fetching logs in block range [${fromBlock.toString()}-${toBlock.toString()}] using ${shouldUseArchiveNode ? '"Archive Node"' : '"Recent Node"'}`,
+      `Fetching logs in block range [${fromBlock.toString()}-${toBlock.toString()}] ` +
+        `(${toBlock - fromBlock} blocks) ` +
+        `using ${shouldUseArchiveNode ? '"Archive Node"' : '"Recent Node"'}`,
     );
 
     const readStart = performance.now();
