@@ -42,6 +42,7 @@ export function createPoRepDealsQuery(
           'd.dealId as deal_id',
           'd.providerId as provider_id',
           'd.client as client_address',
+          'd.manifestHash as manifest_hash',
           'd.state as deal_state',
           'd.dealType as deal_type',
           'd.totalDealSize as deal_size_bytes',
