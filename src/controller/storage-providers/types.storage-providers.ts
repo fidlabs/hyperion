@@ -7,15 +7,15 @@ import {
   serviceTypes,
   ServiceTypeSplitValue,
   ServiceTypeValue,
-  StatisticsRequest,
+  GetStorageProvidersStatisticsRequest,
 } from '../base/types.controller-base';
 
-export class StorageProvidersHistoryRequest extends IntersectionType(
-  StatisticsRequest,
+export class GetStorageProvidersHistoryRequest extends IntersectionType(
+  GetStorageProvidersStatisticsRequest,
   PoRepHistoryParameters,
 ) {}
 
-export class StorageProvidersHistoryEntry {
+export class GetStorageProvidersHistoryResponse {
   @ApiProperty({
     description: 'Window start ISO date (UTC)',
   })
@@ -41,7 +41,7 @@ export class StorageProvidersHistoryEntry {
 }
 
 export class StorageProvidersEarningsAgainstSlaRequest extends PickType(
-  StatisticsRequest,
+  GetStorageProvidersStatisticsRequest,
   ['service'],
 ) {}
 
@@ -73,7 +73,7 @@ export class StorageProviderEarningsAgainstSla {
   averageSla: number | null;
 }
 
-export class StorageProvidersEarningsAgainstSla {
+export class GetStorageProvidersEarningsAgainstSlaResponse {
   @ApiProperty({
     description: 'ISO Datetime of the period start',
   })
@@ -127,7 +127,7 @@ export class StorageProvidersSlaHistoryEntry {
   providersBelowTargetPercentage: ServiceTypeSplitValue;
 }
 
-export class StorageProvidersSlaHistory {
+export class GetStorageProvidersSlaHistoryResponse {
   @ApiProperty({
     description: `SLA target that providers SLA is compared against, separate
       for each service`,
@@ -180,7 +180,7 @@ export class StorageProvidersPeriodStatistics {
   averageSla: ServiceTypeValue;
 }
 
-export class StorageProvidersStatistics {
+export class GetStorageProvidersStatisticsResponse {
   @ApiProperty({
     description: 'Period of the statistics',
     enum: statisticsPeriods,

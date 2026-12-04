@@ -12,7 +12,7 @@ import {
   ControllerBase,
   StatisticsPeriodBoundaries,
 } from '../base/controller-base';
-import { StatisticsRequest } from '../base/types.controller-base';
+import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
 import {
   ClientsHistoryEntry,
   ClientsHistoryRequest,
@@ -28,7 +28,7 @@ import {
 @CacheTTL(1000 * 60 * 30) // 30 minutes
 export class ClientsController extends ControllerBase {
   constructor(
-    @Inject(CACHE_MANAGER) private _cacheManager: Cache,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly clientsService: ClientsService,
     private readonly poRepService: PoRepService,
   ) {
@@ -76,7 +76,8 @@ export class ClientsController extends ControllerBase {
     description: 'Statistics for FWSS are not implemented yet',
   })
   public async getStatistics(
-    @Query() { period = '30d', service = 'all' }: StatisticsRequest,
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
   ): Promise<ClientsStatistics> {
     this.validateServiceImplemented(service);
 
@@ -121,7 +122,7 @@ export class ClientsController extends ControllerBase {
     this.validateServiceImplemented(service);
 
     const fcss = await this.poRepService.getClientsHistory(
-      this.getStatisticsPeriods(period).current.periodStart,
+      this.getStatisticsPeriods(period).current.start,
       windowSize,
     );
 
@@ -150,12 +151,13 @@ export class ClientsController extends ControllerBase {
     description: 'History for FWSS is not implemented yet',
   })
   public async getReturningHistory(
-    @Query() { period = '30d', service = 'all' }: StatisticsRequest,
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
   ): Promise<ClientsReturningHistoryEntry[]> {
     this.validateServiceImplemented(service);
 
     const fcss = await this.poRepService.getReturningClientsHistory(
-      this.getStatisticsPeriods(period).current.periodStart,
+      this.getStatisticsPeriods(period).current.start,
       'month',
     );
 
@@ -198,7 +200,7 @@ export class ClientsController extends ControllerBase {
     this.validateServiceImplemented(service);
 
     const fcss = await this.poRepService.getClientsRevenueConcentrationHistory(
-      this.getStatisticsPeriods(period).current.periodStart,
+      this.getStatisticsPeriods(period).current.start,
       windowSize,
     );
 
@@ -210,18 +212,14 @@ export class ClientsController extends ControllerBase {
     });
   }
 
-  private async getPeriodStatistics({
-    periodStart,
-    periodEnd,
-  }: StatisticsPeriodBoundaries): Promise<ClientsPeriodStatistics> {
-    const fcss = await this.poRepService.getClientsStatistics(
-      periodStart,
-      periodEnd,
-    );
+  private async getPeriodStatistics(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<ClientsPeriodStatistics> {
+    const fcss = await this.poRepService.getClientsStatistics(period);
 
     return {
-      periodStart: periodStart !== null ? periodStart.toJSDate() : null,
-      periodEnd: periodEnd.toJSDate(),
+      periodStart: period.start !== null ? period.start.toJSDate() : null,
+      periodEnd: period.end.toJSDate(),
       totalClientsCount: this.fcssOnly(fcss.totalClientsCount),
       averageDatasetsPerClient: this.fcssOnly(fcss.averageDatasetsPerClient),
       returningClientsCount: this.fcssOnly(fcss.returningClientsCount),

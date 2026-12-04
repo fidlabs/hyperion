@@ -11,22 +11,22 @@ import {
   ControllerBase,
   StatisticsPeriodBoundaries,
 } from '../base/controller-base';
-import { StatisticsRequest } from '../base/types.controller-base';
+import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
 import {
-  StorageProvidersEarningsAgainstSla,
+  GetStorageProvidersEarningsAgainstSlaResponse,
   StorageProvidersEarningsAgainstSlaRequest,
-  StorageProvidersHistoryEntry,
-  StorageProvidersHistoryRequest,
+  GetStorageProvidersHistoryResponse,
+  GetStorageProvidersHistoryRequest,
   StorageProvidersPeriodStatistics,
-  StorageProvidersSlaHistory,
-  StorageProvidersStatistics,
+  GetStorageProvidersSlaHistoryResponse,
+  GetStorageProvidersStatisticsResponse,
 } from './types.storage-providers';
 
 @Controller('storage-providers')
 @CacheTTL(1000 * 60 * 30) // 30 minutes
 export class StorageProvidersController extends ControllerBase {
   constructor(
-    @Inject(CACHE_MANAGER) private _cacheManager: Cache,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly poRepService: PoRepService,
   ) {
     super();
@@ -38,7 +38,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get storage providers statistics for a period, with values of the previous period for comparison',
   })
   @ApiOkResponse({
-    type: StorageProvidersStatistics,
+    type: GetStorageProvidersStatisticsResponse,
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -47,8 +47,9 @@ export class StorageProvidersController extends ControllerBase {
     description: 'Statistics for FWSS are not implemented yet',
   })
   public async getStatistics(
-    @Query() { period = '30d', service = 'all' }: StatisticsRequest,
-  ): Promise<StorageProvidersStatistics> {
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
+  ): Promise<GetStorageProvidersStatisticsResponse> {
     this.validateServiceImplemented(service);
 
     const periods = this.getStatisticsPeriods(period);
@@ -73,7 +74,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get history of new, total and active storage providers, starting from the period start',
   })
   @ApiOkResponse({
-    type: [StorageProvidersHistoryEntry],
+    type: [GetStorageProvidersHistoryResponse],
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -87,12 +88,12 @@ export class StorageProvidersController extends ControllerBase {
       period = '30d',
       service = 'all',
       windowSize = 'day',
-    }: StorageProvidersHistoryRequest,
-  ): Promise<StorageProvidersHistoryEntry[]> {
+    }: GetStorageProvidersHistoryRequest,
+  ): Promise<GetStorageProvidersHistoryResponse[]> {
     this.validateServiceImplemented(service);
 
     const fcss = await this.poRepService.getProvidersHistory(
-      this.getStatisticsPeriods(period).current.periodStart,
+      this.getStatisticsPeriods(period).current.start,
       windowSize,
     );
 
@@ -112,7 +113,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get history of average SLA and share of providers below the SLA target, starting from the period start',
   })
   @ApiOkResponse({
-    type: StorageProvidersSlaHistory,
+    type: GetStorageProvidersSlaHistoryResponse,
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -126,12 +127,12 @@ export class StorageProvidersController extends ControllerBase {
       period = '30d',
       service = 'all',
       windowSize = 'day',
-    }: StorageProvidersHistoryRequest,
-  ): Promise<StorageProvidersSlaHistory> {
+    }: GetStorageProvidersHistoryRequest,
+  ): Promise<GetStorageProvidersSlaHistoryResponse> {
     this.validateServiceImplemented(service);
 
     const fcss = await this.poRepService.getProvidersSlaHistory(
-      this.getStatisticsPeriods(period).current.periodStart,
+      this.getStatisticsPeriods(period).current.start,
       windowSize,
     );
 
@@ -158,7 +159,7 @@ export class StorageProvidersController extends ControllerBase {
       'Get earnings and average SLA of each storage provider in the last 30 days',
   })
   @ApiOkResponse({
-    type: StorageProvidersEarningsAgainstSla,
+    type: GetStorageProvidersEarningsAgainstSlaResponse,
   })
   @ApiBadRequestResponse({
     description: 'Query parameters validation error',
@@ -168,18 +169,16 @@ export class StorageProvidersController extends ControllerBase {
   })
   public async getEarningsAgainstSla(
     @Query() { service = 'all' }: StorageProvidersEarningsAgainstSlaRequest,
-  ): Promise<StorageProvidersEarningsAgainstSla> {
+  ): Promise<GetStorageProvidersEarningsAgainstSlaResponse> {
     this.validateServiceImplemented(service);
 
-    const { periodStart, periodEnd } = this.getStatisticsPeriods('30d').current;
-    const fcss = await this.poRepService.getProvidersEarningsAgainstSla(
-      periodStart,
-      periodEnd,
-    );
+    const currentPeriod = this.getStatisticsPeriods('30d').current;
+    const fcss =
+      await this.poRepService.getProvidersEarningsAgainstSla(currentPeriod);
 
     return {
-      periodStart: periodStart.toJSDate(),
-      periodEnd: periodEnd.toJSDate(),
+      periodStart: currentPeriod.start.toJSDate(),
+      periodEnd: currentPeriod.end.toJSDate(),
       slaTarget: this.fcssOnlyWithoutTotal(fcss.slaTarget),
       providers: fcss.providers.map((provider) => {
         return {
@@ -190,18 +189,14 @@ export class StorageProvidersController extends ControllerBase {
     };
   }
 
-  private async getPeriodStatistics({
-    periodStart,
-    periodEnd,
-  }: StatisticsPeriodBoundaries): Promise<StorageProvidersPeriodStatistics> {
-    const fcss = await this.poRepService.getProvidersStatistics(
-      periodStart,
-      periodEnd,
-    );
+  private async getPeriodStatistics(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<StorageProvidersPeriodStatistics> {
+    const fcss = await this.poRepService.getProvidersStatistics(period);
 
     return {
-      periodStart: periodStart !== null ? periodStart.toJSDate() : null,
-      periodEnd: periodEnd.toJSDate(),
+      periodStart: period.start !== null ? period.start.toJSDate() : null,
+      periodEnd: period.end.toJSDate(),
       totalProvidersCount: this.fcssOnly(fcss.totalProvidersCount),
       activeProvidersCount: this.fcssOnly(fcss.activeProvidersCount),
       earningsUSD: this.fcssOnly(fcss.earningsUSD),
