@@ -87,12 +87,6 @@ import {
 } from './types.po-rep';
 import { ERC20TokenInfoService } from '../erc20-token-info/erc20-token-info.service';
 
-interface TokenDetails {
-  tokenAddress: string;
-  tokenDecimals: number;
-  tokenSymbol: string;
-}
-
 interface OnboardedDeal {
   dealId: bigint;
   providerId: string;
@@ -208,7 +202,8 @@ export class PoRepService {
     const uniqueTokens = uniq(
       results.map((result) => result.token_address),
     ).filter((tokenAddress) => tokenAddress !== null);
-    const tokenDetailsMap = await this.getTokensDetails(uniqueTokens);
+    const tokenDetailsMap =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     const deals = results.map((result) => {
       const tokenDetails = result.token_address
@@ -390,8 +385,8 @@ export class PoRepService {
       perTokenResults.map((i) => i.token_address).filter((i) => i !== null),
     );
     const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.getTokensDetails(uniqueTokens),
-      this.getTokensExchangeRatesUSD(uniqueTokens),
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
     ]);
 
     return perTokenResults.reduce<PoRepProviderEconomicsStatistics>(
@@ -733,8 +728,8 @@ export class PoRepService {
       endDate.diff(startDate, windowSize)[`${windowSize}s`] + 1;
     const uniqueTokens = uniq(data.map((item) => item.token_address));
     const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.getTokensDetails(uniqueTokens),
-      this.getTokensExchangeRatesUSD(uniqueTokens),
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
     ]);
 
     const dataByWindow = groupBy(
@@ -913,8 +908,8 @@ export class PoRepService {
 
     const uniqueTokens = uniq(data.map((item) => item.token_address));
     const [tokensInfo, tokensUSDExchangeRates] = await Promise.all([
-      this.getTokensDetails(uniqueTokens),
-      this.getTokensExchangeRatesUSD(uniqueTokens),
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
     ]);
 
     const dataByWindow = groupBy(
@@ -1131,8 +1126,8 @@ export class PoRepService {
 
     const uniqueTokens = uniq(spend.map((item) => item.token_address));
     const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.getTokensDetails(uniqueTokens),
-      this.getTokensExchangeRatesUSD(uniqueTokens),
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
     ]);
 
     const spendLast30DaysUSD = spend
@@ -1371,8 +1366,8 @@ export class PoRepService {
       Math.ceil(endDate.diff(startDate, windowSize)[`${windowSize}s`]) + 1;
     const uniqueTokens = uniq(data.map((item) => item.token_address));
     const [tokensInfo, tokensUSDExchangeRates] = await Promise.all([
-      this.getTokensDetails(uniqueTokens),
-      this.getTokensExchangeRatesUSD(uniqueTokens),
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
     ]);
 
     const dataByWindow = groupBy(
@@ -1667,8 +1662,8 @@ export class PoRepService {
 
     const uniqueTokens = uniq(earnings.map((item) => item.token_address));
     const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.getTokensDetails(uniqueTokens),
-      this.getTokensExchangeRatesUSD(uniqueTokens),
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
     ]);
 
     return earnings.reduce((providersEarningsUSD, item) => {
@@ -1821,7 +1816,7 @@ export class PoRepService {
     return this.recentNodeClient.chain.id === filecoinCalibration.id;
   }
 
-  public epochToDate(epoch: bigint | number): Date {
+  private epochToDate(epoch: bigint | number): Date {
     const genesisTimestamp = getFilecoinGenesisTimestamp({
       testnet: this.isTestnet(),
     });
@@ -1843,42 +1838,5 @@ export class PoRepService {
     }
 
     return stringToNumber(input.toString());
-  }
-
-  public async getTokensDetails<T extends string>(
-    tokenAddresses: T[],
-  ): Promise<Map<T, TokenDetails>> {
-    const tokenDetailsRequests = tokenAddresses.map(async (tokenAddress) => {
-      const [tokenSymbol, tokenDecimals] = await Promise.all([
-        this.tokenInfoService.getTokenSymbol(tokenAddress),
-        this.tokenInfoService.getTokenDecimals(tokenAddress),
-      ]);
-
-      return [
-        tokenAddress,
-        {
-          tokenAddress: tokenAddress,
-          tokenSymbol: tokenSymbol,
-          tokenDecimals: tokenDecimals,
-        },
-      ] as const;
-    });
-
-    const tokenDetailsResponses = await Promise.all(tokenDetailsRequests);
-    return new Map(tokenDetailsResponses);
-  }
-
-  public async getTokensExchangeRatesUSD<T extends string>(
-    tokenAddresses: T[],
-  ): Promise<Map<T, number>> {
-    const tokenExchangeRateRequests = tokenAddresses.map((tokenAddress) => {
-      return Promise.all([
-        tokenAddress,
-        this.priceOracle.getTokenExchangeRateUSD(tokenAddress),
-      ]);
-    });
-
-    const tokensExchangeRates = await Promise.all(tokenExchangeRateRequests);
-    return new Map(tokensExchangeRates);
   }
 }

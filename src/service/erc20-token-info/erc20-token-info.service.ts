@@ -10,6 +10,12 @@ import {
   zeroAddress,
 } from 'viem';
 
+export interface TokenDetails {
+  tokenAddress: string;
+  tokenDecimals: number;
+  tokenSymbol: string;
+}
+
 const erc20Abi = parseAbi([
   'function symbol() view returns (string)',
   'function decimals() view returns (uint8)',
@@ -51,6 +57,29 @@ export class ERC20TokenInfoService {
       abi: erc20Abi,
       functionName: 'decimals',
     });
+  }
+
+  public async getTokensDetails<T extends string>(
+    tokenAddresses: T[],
+  ): Promise<Map<T, TokenDetails>> {
+    const tokenDetailsRequests = tokenAddresses.map(async (tokenAddress) => {
+      const [tokenSymbol, tokenDecimals] = await Promise.all([
+        this.getTokenSymbol(tokenAddress),
+        this.getTokenDecimals(tokenAddress),
+      ]);
+
+      return [
+        tokenAddress,
+        {
+          tokenAddress: tokenAddress,
+          tokenSymbol: tokenSymbol,
+          tokenDecimals: tokenDecimals,
+        },
+      ] as const;
+    });
+
+    const tokenDetailsResponses = await Promise.all(tokenDetailsRequests);
+    return new Map(tokenDetailsResponses);
   }
 
   private assertValidTokenAddress(
