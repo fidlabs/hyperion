@@ -7,7 +7,6 @@ import {
   ApiOperation,
 } from '@nestjs/swagger';
 import { EconomicsService } from 'src/service/economics/economics.service';
-import { PoRepService } from 'src/service/po-rep/po-rep.service';
 import { ControllerBase } from '../base/controller-base';
 import {
   EconomicsFeeShareHistoryEntry,
@@ -23,7 +22,6 @@ export class EconomicsController extends ControllerBase {
   constructor(
     @Inject(CACHE_MANAGER) private _cacheManager: Cache,
     private readonly economicsService: EconomicsService,
-    private readonly poRepService: PoRepService,
   ) {
     super();
   }
@@ -52,17 +50,11 @@ export class EconomicsController extends ControllerBase {
   ): Promise<EconomicsRevenueHistoryEntry[]> {
     this.validateServiceImplemented(service);
 
-    const fcss = await this.poRepService.getRevenueHistory(
+    return this.economicsService.getRevenueHistory(
+      service,
       this.getStatisticsPeriods(period).current.periodStart,
       windowSize,
     );
-
-    return fcss.map((entry) => {
-      return {
-        date: entry.date,
-        revenueUSD: this.fcssOnly(entry.revenueUSD),
-      };
-    });
   }
 
   @Get('/fee-share-history')
@@ -89,17 +81,11 @@ export class EconomicsController extends ControllerBase {
   ): Promise<EconomicsFeeShareHistoryEntry[]> {
     this.validateServiceImplemented(service);
 
-    const fcss = await this.poRepService.getFeeShareHistory(
+    return this.economicsService.getFeeShareHistory(
+      service,
       this.getStatisticsPeriods(period).current.periodStart,
       windowSize,
     );
-
-    return fcss.map((entry) => {
-      return {
-        date: entry.date,
-        feeShare: this.fcssOnlyWithoutTotal(entry.feeShare),
-      };
-    });
   }
 
   @Get('/rails')

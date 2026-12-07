@@ -1,33 +1,107 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { sql } from 'kysely';
 import { uniq } from 'lodash';
-import { Prisma } from '../../generated/prisma/client';
+import { DateTime } from 'luxon';
+import { Prisma as PrismaRuntime } from '../../generated/prisma/client';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
-import { createEconomicsRailsQuery } from 'src/db/queries/economics-rails.query';
-import { stringToNumber } from 'src/utils/utils';
+import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
+import { PoRepPublicClient, RECENT_NODE_CLIENT } from 'src/po-rep-indexer';
+import { filecoinBlockHeightToDate, stringToNumber } from 'src/utils/utils';
+import { filecoinCalibration } from 'viem/chains';
+import { ERC20TokenInfoService } from '../erc20-token-info/erc20-token-info.service';
+import { PoRepPriceOracleService } from '../po-rep-price-oracle/po-rep-price-oracle.service';
 import { PoRepService } from '../po-rep/po-rep.service';
-import { DealRailState } from '../po-rep/types.po-rep';
+import { DealRailState, PoRepHistoryParameters } from '../po-rep/types.po-rep';
 import {
+  EconomicsServiceFeeShareHistoryEntry,
   EconomicsServiceRails,
   EconomicsServiceRailsParameters,
+  EconomicsServiceRevenueHistoryEntry,
+  EconomicsServiceType,
 } from './types.economics';
 
-const Decimal = Prisma.Decimal;
+const Decimal = PrismaRuntime.Decimal;
 
 @Injectable()
 export class EconomicsService {
   constructor(
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
+    @Inject(RECENT_NODE_CLIENT)
+    private readonly recentNodeClient: PoRepPublicClient,
     private readonly poRepService: PoRepService,
+    private readonly tokenInfoService: ERC20TokenInfoService,
+    private readonly priceOracle: PoRepPriceOracleService,
   ) {}
+
+  public async getRevenueHistory(
+    service: EconomicsServiceType | 'all',
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<EconomicsServiceRevenueHistoryEntry[]> {
+    const fcss =
+      service !== 'fwss'
+        ? await this.poRepService.getRevenueHistory(periodStart, windowSize)
+        : [];
+
+    return fcss.map((entry) => {
+      return {
+        date: entry.date,
+        revenueUSD: {
+          total: entry.revenueUSD,
+          fcss: entry.revenueUSD,
+          fwss: null,
+        },
+      };
+    });
+  }
+
+  public async getFeeShareHistory(
+    service: EconomicsServiceType | 'all',
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<EconomicsServiceFeeShareHistoryEntry[]> {
+    const fcss =
+      service !== 'fwss'
+        ? await this.poRepService.getFeeShareHistory(periodStart, windowSize)
+        : [];
+
+    return fcss.map((entry) => {
+      return {
+        date: entry.date,
+        feeShare: {
+          fcss: entry.feeShare,
+          fwss: null,
+        },
+      };
+    });
+  }
 
   public async getRails({
     service = 'all',
     limit = 0,
     page = 1,
   }: EconomicsServiceRailsParameters): Promise<EconomicsServiceRails> {
-    const baseQuery = createEconomicsRailsQuery(this.queryBuilder, {
-      service: service,
-    });
+    const railsCTE = createPoRepDealsQuery(this.queryBuilder)
+      .where('token_address', 'is not', null)
+      .select([
+        sql.lit<EconomicsServiceType>('fcss').as('service'),
+        'rail_id',
+        'client_address',
+        'manifest_hash',
+        'token_address',
+        'rail_state',
+        'predicted_deal_revenue',
+        'total_settlements_count',
+        'total_amount_settled',
+        'last_settlement_epoch',
+      ]);
+    const baseQuery = this.queryBuilder
+      .with('er', railsCTE)
+      .selectFrom('er')
+      .selectAll()
+      .$if(service !== 'all', (query) =>
+        query.where('er.service', '=', service as EconomicsServiceType),
+      );
     let resultsQuery = baseQuery.orderBy('rail_id', 'desc');
 
     if (limit) {
@@ -45,8 +119,8 @@ export class EconomicsService {
     const totalCount = stringToNumber(countResult.count.toString()) ?? 0;
     const uniqueTokens = uniq(results.map((result) => result.token_address));
     const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.poRepService.getTokensDetails(uniqueTokens),
-      this.poRepService.getTokensExchangeRatesUSD(uniqueTokens),
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
     ]);
 
     return {
@@ -83,8 +157,9 @@ export class EconomicsService {
           amountSettledUSD: toUSD(result.total_amount_settled),
           lastSettlementAt:
             result.last_settlement_epoch !== null
-              ? this.poRepService.epochToDate(
-                  BigInt(result.last_settlement_epoch),
+              ? filecoinBlockHeightToDate(
+                  stringToNumber(result.last_settlement_epoch.toString()),
+                  { testnet: this.isTestnet() },
                 )
               : null,
         };
@@ -95,5 +170,9 @@ export class EconomicsService {
         totalCount: totalCount,
       },
     };
+  }
+
+  private isTestnet(): boolean {
+    return this.recentNodeClient.chain.id === filecoinCalibration.id;
   }
 }
