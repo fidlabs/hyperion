@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/fidlabs/hyperion/compare/v1.5.0...v1.6.0) (2026-12-07)
+
+
+### Features
+
+* economics fee share history ([f8dc342](https://github.com/fidlabs/hyperion/commit/f8dc3425bb53bcbf9eb0710a3518f36644ebdf0e))
+* economics revenue history and rails list ([5fbef06](https://github.com/fidlabs/hyperion/commit/5fbef060a0dc9f8dafb6827daba18b95cba3ba18))
+
+
+### Refactoring
+
+* move economics logic to economics service and token helpers to token services ([a9091db](https://github.com/fidlabs/hyperion/commit/a9091db7dbebc5ce050211f1777b0b740cf207a7))
+
 ## [1.5.0](https://github.com/fidlabs/hyperion/compare/v1.4.0...v1.5.0) (2026-12-02)
 
 
