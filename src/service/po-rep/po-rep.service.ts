@@ -1527,6 +1527,10 @@ export class PoRepService {
     deal: OnboardedDeal,
     measurement: UrlFinderDealMeasurement,
   ): [indicator: PoRepSLIIndicator, met: boolean | null][] {
+    if (measurement.measurement_state === 'failed') {
+      return [['retrievability', false]];
+    }
+
     const sliPairs: [
       indicator: PoRepSLIIndicator,
       requiredValue: number,
