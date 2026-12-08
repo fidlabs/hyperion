@@ -1,19 +1,18 @@
 import { HttpService } from '@nestjs/axios';
-import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Semaphore } from 'async-mutex';
 import { DateTime } from 'luxon';
 import { lastValueFrom } from 'rxjs';
-import { Cacheable } from 'src/utils/cacheable';
 import { Retryable } from 'src/utils/retryable';
 import {
+  UrlFinderDealBmsResult,
   UrlFinderDealMeasurement,
+  UrlFinderDealRunBmsResponse,
   UrlFinderDealSliHistoryResponse,
 } from './types.url-finder';
 
 const historyRangeDays = 31;
-const historyRangesStart = DateTime.fromMillis(0, { zone: 'UTC' });
 const maxConcurrentRequests = 10;
 
 @Injectable()
@@ -22,7 +21,6 @@ export class UrlFinderService {
 
   constructor(
     private readonly httpService: HttpService,
-    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly configService: ConfigService,
   ) {}
 
@@ -33,14 +31,9 @@ export class UrlFinderService {
   ): Promise<UrlFinderDealMeasurement[]> {
     const ranges: [string, string][] = [];
     const today = DateTime.utc().startOf('day');
-    const firstRangeIndex = Math.floor(
-      from.diff(historyRangesStart, 'days').days / historyRangeDays,
-    );
 
     for (
-      let rangeStart = historyRangesStart.plus({
-        days: firstRangeIndex * historyRangeDays,
-      });
+      let rangeStart = from.toUTC().startOf('day');
       rangeStart <= to;
       rangeStart = rangeStart.plus({ days: historyRangeDays })
     ) {
@@ -68,7 +61,27 @@ export class UrlFinderService {
     });
   }
 
-  @Cacheable({ ttl: 1000 * 60 * 60 * 24 }) // 24 hours
+  public async getDealRunBmsResults(
+    dealId: bigint,
+    runId: string,
+  ): Promise<UrlFinderDealBmsResult[]> {
+    const bmsResults: UrlFinderDealBmsResult[] = [];
+    let cursor: string | null = null;
+
+    do {
+      const page = await this.getDealRunBmsPage(
+        dealId.toString(),
+        runId,
+        cursor,
+      );
+
+      bmsResults.push(...page.data);
+      cursor = page.next_cursor;
+    } while (cursor !== null);
+
+    return bmsResults;
+  }
+
   private async getDealSliHistory(
     dealId: string,
     from: string,
@@ -122,6 +135,35 @@ export class UrlFinderService {
 
       throw new Error(
         `Error fetching URL Finder SLI history for deal ${dealId}: ${err.message}`,
+        { cause: err },
+      );
+    }
+  }
+
+  @Retryable({ retries: 3, delay: 5000 }) // 5 seconds
+  private async getDealRunBmsPage(
+    dealId: string,
+    runId: string,
+    cursor: string | null,
+  ): Promise<UrlFinderDealRunBmsResponse> {
+    const endpoint = `${this.configService.get<string>('URL_FINDER_API_URL')}/deals/${dealId}/runs/${runId}/bms`;
+
+    try {
+      const { data } = await this.requestsSemaphore.runExclusive(() =>
+        lastValueFrom(
+          this.httpService.get<UrlFinderDealRunBmsResponse>(endpoint, {
+            params: {
+              limit: 500,
+              cursor: cursor ?? undefined,
+            },
+          }),
+        ),
+      );
+
+      return data;
+    } catch (err) {
+      throw new Error(
+        `Error fetching URL Finder BMS results for deal ${dealId} run ${runId}: ${err.message}`,
         { cause: err },
       );
     }

@@ -15,6 +15,7 @@ import { PostgresService } from 'src/db/postgres.service';
 import { IpniAdvertisementFetcherJobService } from 'src/jobs/ipni-advertisement-fetcher-job/ipni-advertisement-fetcher-job.service';
 import { Cacheable } from 'src/utils/cacheable';
 import { IpniReportingDailyRunnerService } from 'src/jobs/ipni-reporting-daily-runner/ipni-reporting-daily-runner.service';
+import { UrlFinderSliSyncJobService } from 'src/jobs/url-finder-sli-sync-job/url-finder-sli-sync-job.service';
 
 @Controller()
 export class AppController extends HealthIndicator {
@@ -31,6 +32,7 @@ export class AppController extends HealthIndicator {
     private readonly configService: ConfigService,
     private readonly ipniAdvertisementFetcherJobService: IpniAdvertisementFetcherJobService,
     private readonly ipniReportingDailyRunnerService: IpniReportingDailyRunnerService,
+    private readonly urlFinderSliSyncJobService: UrlFinderSliSyncJobService,
   ) {
     super();
   }
@@ -131,6 +133,7 @@ export class AppController extends HealthIndicator {
       () => this._httpPingCheckGlifApi(),
       () => this.ipniAdvertisementFetcherJobService.getHealth(),
       () => this.ipniReportingDailyRunnerService.getHealth(),
+      () => this.urlFinderSliSyncJobService.getHealth(),
     ]);
   }
 }
