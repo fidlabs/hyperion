@@ -17,6 +17,7 @@ import { StorageProvidersController } from './controller/storage-providers/stora
 import { DbModule } from './db/db.module';
 import { PrismaService } from './db/prisma.service';
 import { IpniAdvertisementFetcherJobService } from './jobs/ipni-advertisement-fetcher-job/ipni-advertisement-fetcher-job.service';
+import { UrlFinderSliSyncJobService } from './jobs/url-finder-sli-sync-job/url-finder-sli-sync-job.service';
 import { ErrorHandlerMiddleware } from './middleware/error-handler.middleware';
 import { PoRepIndexerModule } from './po-rep-indexer';
 import { PrometheusMetricModule } from './prometheus';
@@ -71,6 +72,7 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
   providers: [
     IpniAdvertisementFetcherJobService,
     IpniReportingDailyRunnerService,
+    UrlFinderSliSyncJobService,
     PrismaService,
     CidContactService,
     ClientsService,
