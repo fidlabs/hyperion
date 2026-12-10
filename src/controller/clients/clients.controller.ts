@@ -1,13 +1,27 @@
 import { Cache, CACHE_MANAGER, CacheTTL } from '@nestjs/cache-manager';
-import { Controller, Get, Inject, Query } from '@nestjs/common';
+import {
+  ClassSerializerInterceptor,
+  Controller,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Query,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiNotFoundResponse,
   ApiNotImplementedResponse,
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
 import { ClientsService } from 'src/service/clients/clients.service';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
+import {
+  PoRepClient,
+  PoRepClientParameters,
+} from 'src/service/po-rep/types.po-rep';
 import {
   ControllerBase,
   StatisticsPeriodBoundaries,
@@ -208,6 +222,35 @@ export class ClientsController extends ControllerBase {
         topClientsRevenueShare: this.fcssOnly(entry.topClientsRevenueShare),
       };
     });
+  }
+
+  @Get('/:clientAddress')
+  @UseInterceptors(ClassSerializerInterceptor)
+  @ApiOperation({
+    summary:
+      'Get aggregates of a single client (payer wallet) and services used by it',
+  })
+  @ApiOkResponse({
+    type: PoRepClient,
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid client address',
+  })
+  @ApiNotFoundResponse({
+    description: 'Client does not exist',
+  })
+  public async getClient(
+    @Param() { clientAddress }: PoRepClientParameters,
+  ): Promise<PoRepClient> {
+    const client = await this.poRepService.getClient(clientAddress);
+
+    if (!client) {
+      throw new NotFoundException(
+        `Client with address "${clientAddress}" does not exist`,
+      );
+    }
+
+    return client;
   }
 
   private async getPeriodStatistics({
