@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/fidlabs/hyperion/compare/v1.6.0...v1.6.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* count failed measurements as not met retrievability ([46e434f](https://github.com/fidlabs/hyperion/commit/46e434f9ab21395c3aa657a71394c5ea09de7cce))
+
 ## [1.6.0](https://github.com/fidlabs/hyperion/compare/v1.5.0...v1.6.0) (2026-12-07)
 
 
