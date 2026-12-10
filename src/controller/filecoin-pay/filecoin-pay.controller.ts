@@ -15,9 +15,11 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
+import { sql } from 'kysely';
 import { uniq } from 'lodash';
+import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { PrismaService } from 'src/db/prisma.service';
-import { Prisma } from 'src/generated/prisma/client';
+import { stringToNumber } from 'src/utils/utils';
 import { ERC20TokenInfoService } from 'src/service/erc20-token-info/erc20-token-info.service';
 import { ControllerBase } from '../base/controller-base';
 import { PaginationInfoRequest } from '../base/types.controller-base';
@@ -47,6 +49,7 @@ export class FilecoinPayController extends ControllerBase {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly prismaService: PrismaService,
     private readonly tokenInfoService: ERC20TokenInfoService,
+    @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
   ) {
     super();
   }
@@ -69,19 +72,21 @@ export class FilecoinPayController extends ControllerBase {
     type Rail = GetFilecoinPayRailsResponse['data'][number];
     type Token = Rail['token'];
 
-    const paginationInfo = this.validatePaginationInfo(query);
-    const fcssRailIds = await this.getFcssRailIds();
-    const where = this.getRailsServiceFilter(query.service, fcssRailIds);
-    const [rails, totalCount] = await this.prismaService.$transaction([
-      this.prismaService.filecoin_pay_rail.findMany({
-        ...this.validateQueryPagination(paginationInfo),
-        where: where,
-        orderBy: {
-          createdAtBlock: 'desc',
-        },
-      }),
-      this.prismaService.filecoin_pay_rail.count({ where: where }),
+    const { take, skip } = this.validateQueryPagination(
+      this.validatePaginationInfo(query),
+    );
+    const railsQuery = this.createRailsQuery(query.service);
+    const [rails, countResult] = await Promise.all([
+      railsQuery
+        .orderBy('r.createdAtBlock', 'desc')
+        .$if(take !== undefined, (q) => q.limit(take as number).offset(skip))
+        .execute(),
+      railsQuery
+        .clearSelect()
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .executeTakeFirstOrThrow(),
     ]);
+    const totalCount = stringToNumber(countResult.count) ?? 0;
 
     const uniqueTokens = uniq(rails.map((rail) => rail.token));
     const tokenInfoRequests = uniqueTokens.map((tokenAddress) => {
@@ -107,7 +112,7 @@ export class FilecoinPayController extends ControllerBase {
 
         return {
           railId: rail.railId.toString(),
-          service: this.getRailService(rail, fcssRailIds),
+          service: rail.service,
           token: token,
           from: rail.from,
           to: rail.to,
@@ -153,26 +158,23 @@ export class FilecoinPayController extends ControllerBase {
   public async getRailById(
     @Param('railId', BigIntTransform) railId: bigint,
   ): Promise<FilecoinPayRail> {
-    const rail = await this.prismaService.filecoin_pay_rail.findFirst({
-      where: {
-        railId: railId,
-      },
-    });
+    const rail = await this.createRailsQuery()
+      .where('r.railId', '=', railId.toString())
+      .executeTakeFirst();
 
     if (!rail) {
       const notFoundMessage = `Rail with ID '${railId.toString()}' not found`;
       throw new NotFoundException(notFoundMessage, notFoundMessage);
     }
 
-    const [symbol, decimals, fcssRailIds] = await Promise.all([
+    const [symbol, decimals] = await Promise.all([
       this.tokenInfoService.getTokenSymbol(rail.token),
       this.tokenInfoService.getTokenDecimals(rail.token),
-      this.getFcssRailIds(),
     ]);
 
     return {
       railId: rail.railId.toString(),
-      service: this.getRailService(rail, fcssRailIds),
+      service: rail.service,
       token: {
         address: rail.token,
         symbol: symbol,
@@ -274,34 +276,30 @@ export class FilecoinPayController extends ControllerBase {
     );
   }
 
-  private async getFcssRailIds(): Promise<bigint[]> {
-    const deals = await this.prismaService.po_rep_deal.findMany({
-      where: { railId: { not: null } },
-      select: { railId: true },
-    });
-
-    return deals.map((deal) => deal.railId as bigint);
-  }
-
-  private getRailService(
-    rail: { railId: bigint },
-    fcssRailIds: bigint[],
-  ): RailService {
-    return fcssRailIds.includes(rail.railId) ? 'fcss' : 'other';
-  }
-
-  private getRailsServiceFilter(
-    services: RailService[] | undefined,
-    fcssRailIds: bigint[],
-  ): Prisma.filecoin_pay_railWhereInput {
-    if (!services?.length) return {};
-
-    const filters: Record<RailService, Prisma.filecoin_pay_railWhereInput> = {
-      fcss: { railId: { in: fcssRailIds } },
-      fwss: { railId: { in: [] } },
-      other: { railId: { notIn: fcssRailIds } },
-    };
-
-    return { OR: services.map((service) => filters[service]) };
+  private createRailsQuery(services: RailService[] = []) {
+    return this.queryBuilder
+      .selectFrom('filecoin_pay_rail as r')
+      .leftJoin('po_rep_deal as d', 'd.railId', 'r.railId')
+      .selectAll('r')
+      .select((eb) =>
+        eb
+          .case()
+          .when('d.railId', 'is not', null)
+          .then(sql.lit<RailService>('fcss'))
+          .else(sql.lit<RailService>('other'))
+          .end()
+          .as('service'),
+      )
+      .$if(services.length > 0, (q) =>
+        q.where((eb) =>
+          eb.or(
+            services.map((service) => {
+              if (service === 'fcss') return eb('d.railId', 'is not', null);
+              if (service === 'other') return eb('d.railId', 'is', null);
+              return eb.lit(false);
+            }),
+          ),
+        ),
+      );
   }
 }
