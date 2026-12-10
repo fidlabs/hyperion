@@ -17,7 +17,6 @@ import {
 } from '@nestjs/swagger';
 
 import {
-  PoRepClient,
   PoRepClientDealsHistoryEntry,
   PoRepClientDealsSla,
   PoRepClientParameters,
@@ -171,34 +170,6 @@ export class PoRepController extends ControllerBase {
     }
 
     return stats;
-  }
-
-  @Get('/clients/:clientAddress')
-  @UseInterceptors(ClassSerializerInterceptor)
-  @ApiOperation({
-    summary: 'Get aggregates of a single PoRep market client (payer wallet)',
-  })
-  @ApiOkResponse({
-    type: PoRepClient,
-  })
-  @ApiBadRequestResponse({
-    description: 'Invalid client address',
-  })
-  @ApiNotFoundResponse({
-    description: 'Client has no PoRep market deals',
-  })
-  public async getClient(
-    @Param() { clientAddress }: PoRepClientParameters,
-  ): Promise<PoRepClient> {
-    const client = await this.poRepService.getClient(clientAddress);
-
-    if (!client) {
-      throw new NotFoundException(
-        `PoRep client with address "${clientAddress}" does not exist`,
-      );
-    }
-
-    return client;
   }
 
   @Get('/clients/:clientAddress/deals-history')
