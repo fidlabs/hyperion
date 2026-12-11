@@ -324,22 +324,12 @@ export class PoRepService {
       dealsCompliance,
       (item) => item.deal.providerId,
     );
-    const dealsSlaSyncedAt = await this.getDealsSlaSyncedAt(
-      dealsCompliance
-        .filter((item) => item.deal.endedAt === null)
-        .map((item) => item.deal.dealId),
-    );
 
     return {
       data: results.map((result) => {
         const providerDealsCompliance =
           providersDealsCompliance[result.provider_id] ?? [];
         const averageSla = this.getAverageSla(providerDealsCompliance);
-        const providerActiveDealsSlaSyncedAt = providerDealsCompliance
-          .filter((item) => item.deal.endedAt === null)
-          .map(
-            (item) => dealsSlaSyncedAt.get(item.deal.dealId.toString()) ?? null,
-          );
 
         return {
           providerId: F0Id.from(result.provider_id).toString(),
@@ -363,11 +353,6 @@ export class PoRepService {
           onboardedDatasetsCount:
             stringToNumber(result.onboarded_datasets_count) ?? 0,
           averageSla: averageSla,
-          slaSyncedAt:
-            providerActiveDealsSlaSyncedAt.length > 0 &&
-            !providerActiveDealsSlaSyncedAt.includes(null)
-              ? DateTime.min(...providerActiveDealsSlaSyncedAt).toJSDate()
-              : null,
         };
       }),
       pagination: {
@@ -1823,31 +1808,6 @@ export class PoRepService {
         (measurement) =>
           measurement.testedAt >= from && measurement.testedAt <= to,
       ),
-    );
-  }
-
-  private async getDealsSlaSyncedAt(
-    dealsIds: bigint[],
-  ): Promise<Map<string, DateTime>> {
-    if (dealsIds.length === 0) {
-      return new Map();
-    }
-
-    const results = await this.queryBuilder
-      .selectFrom('po_rep_deal_sli_sync')
-      .select(['dealId', 'lastSyncedAt'])
-      .where(
-        'dealId',
-        'in',
-        dealsIds.map((dealId) => dealId.toString()),
-      )
-      .execute();
-
-    return new Map(
-      results.map((result) => [
-        result.dealId,
-        DateTime.fromJSDate(result.lastSyncedAt, { zone: 'UTC' }),
-      ]),
     );
   }
 

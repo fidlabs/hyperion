@@ -128,25 +128,15 @@ export class UrlFinderSliSyncJobService
   }
 
   private async getDealsToSync(): Promise<DealToSync[]> {
-    const [deals, syncs, lastMeasurements] = await Promise.all([
+    const now = DateTime.utc();
+    const [deals, lastMeasurements] = await Promise.all([
       createPoRepOnboardedDealsQuery(this.queryBuilder).execute(),
-      this.queryBuilder
-        .selectFrom('po_rep_deal_sli_sync')
-        .select(['dealId', 'lastSyncedAt'])
-        .execute(),
       this.queryBuilder
         .selectFrom('po_rep_deal_sli_measurement')
         .select((eb) => ['dealId', eb.fn.max('testedAt').as('lastTestedAt')])
         .groupBy('dealId')
         .execute(),
     ]);
-
-    const lastSyncsAt = new Map(
-      syncs.map((sync) => [
-        sync.dealId,
-        DateTime.fromJSDate(sync.lastSyncedAt, { zone: 'UTC' }),
-      ]),
-    );
 
     const lastTestsAt = new Map(
       lastMeasurements.map((measurement) => [
@@ -157,7 +147,6 @@ export class UrlFinderSliSyncJobService
 
     return deals.flatMap((deal) => {
       const dealId = deal.deal_id.toString();
-      const lastSyncedAt = lastSyncsAt.get(dealId) ?? null;
       const lastTestedAt = lastTestsAt.get(dealId) ?? null;
       const onboardedAt = this.epochToDateTime(deal.onboarded_at_epoch);
       const endedAt =
@@ -165,11 +154,7 @@ export class UrlFinderSliSyncJobService
           ? this.epochToDateTime(deal.ended_at_epoch)
           : null;
 
-      if (
-        endedAt !== null &&
-        lastSyncedAt !== null &&
-        lastSyncedAt > endedAt.plus({ days: endedDealSyncDays })
-      ) {
+      if (endedAt !== null && now > endedAt.plus({ days: endedDealSyncDays })) {
         return [];
       }
 
@@ -206,40 +191,25 @@ export class UrlFinderSliSyncJobService
       finishedMeasurements.push(measurement);
     }
 
-    await this.queryBuilder.transaction().execute(async (tx) => {
-      if (finishedMeasurements.length > 0) {
-        await tx
-          .insertInto('po_rep_deal_sli_measurement')
-          .values(
-            finishedMeasurements.map((measurement) => ({
-              id: measurement.id,
-              dealId: dealId,
-              testedAt: measurement.tested_at,
-              measurementState: measurement.measurement_state,
-              retrievabilityBps: measurement.porep_slis.retrievability_bps,
-              bandwidthMbps: measurement.porep_slis.bandwidth_mbps,
-              latencyMs: measurement.porep_slis.latency_ms,
-              bmsFailureAttribution:
-                measurement.bms_outcome?.failure_attribution ?? null,
-            })),
-          )
-          .onConflict((oc) => oc.column('id').doNothing())
-          .execute();
-      }
-
-      await tx
-        .insertInto('po_rep_deal_sli_sync')
-        .values({
-          dealId: dealId,
-          lastSyncedAt: syncedAt.toISO(),
-        })
-        .onConflict((oc) =>
-          oc.column('dealId').doUpdateSet((eb) => ({
-            lastSyncedAt: eb.ref('excluded.lastSyncedAt'),
+    if (finishedMeasurements.length > 0) {
+      await this.queryBuilder
+        .insertInto('po_rep_deal_sli_measurement')
+        .values(
+          finishedMeasurements.map((measurement) => ({
+            id: measurement.id,
+            dealId: dealId,
+            testedAt: measurement.tested_at,
+            measurementState: measurement.measurement_state,
+            retrievabilityBps: measurement.porep_slis.retrievability_bps,
+            bandwidthMbps: measurement.porep_slis.bandwidth_mbps,
+            latencyMs: measurement.porep_slis.latency_ms,
+            bmsFailureAttribution:
+              measurement.bms_outcome?.failure_attribution ?? null,
           })),
         )
+        .onConflict((oc) => oc.column('id').doNothing())
         .execute();
-    });
+    }
   }
 
   private async isMeasurementFinished(
