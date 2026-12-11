@@ -517,14 +517,6 @@ export class PoRepProvidersListEntry {
     nullable: true,
   })
   averageSla: number | null;
-
-  @ApiProperty({
-    description: `Date of the oldest successful sync of URL Finder SLI
-      measurements among provider active deals. Null if provider has no active
-      deals or some of them were not synced yet.`,
-    nullable: true,
-  })
-  slaSyncedAt: Date | null;
 }
 
 export class PoRepProvidersList {

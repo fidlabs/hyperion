@@ -168,11 +168,6 @@ model po_rep_deal_sli_measurement {
   @@index([dealId, testedAt])
 }
 
-model po_rep_deal_sli_sync {
-  dealId       BigInt   @id
-  lastSyncedAt DateTime @db.Timestamptz(3)
-}
-
 model filecoin_pay_rail {
   railId              BigInt  @id
   token               String
