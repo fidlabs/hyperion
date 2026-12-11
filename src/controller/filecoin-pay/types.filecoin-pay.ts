@@ -1,5 +1,31 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { PaginationInfoResponse } from '../base/types.controller-base';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsOptional } from 'class-validator';
+import {
+  PaginationInfoRequest,
+  PaginationInfoResponse,
+} from '../base/types.controller-base';
+
+export const RAIL_SERVICES = ['fcss', 'fwss', 'other'] as const;
+
+export type RailService = (typeof RAIL_SERVICES)[number];
+
+export class GetFilecoinPayRailsRequest extends PaginationInfoRequest {
+  @ApiPropertyOptional({
+    description: `Services to filter rails by, comma separated or repeated,
+      e.g. "fcss,fwss". All rails are returned by default. "fwss" matches no
+      rails until FWSS data is available.`,
+    enum: RAIL_SERVICES,
+    enumName: 'RailService',
+    isArray: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.split(',') : value,
+  )
+  @IsIn(RAIL_SERVICES, { each: true })
+  service?: RailService[];
+}
 
 class ERC20TokenInfo {
   @ApiProperty({
@@ -23,6 +49,14 @@ export class FilecoinPayRail {
     description: 'ID of the payment rail',
   })
   railId: string;
+
+  @ApiProperty({
+    description: `Service the rail is used by: "fcss" for PoRep market deal
+      rails, "other" for the rest. "fwss" is not implemented yet.`,
+    enum: RAIL_SERVICES,
+    enumName: 'RailService',
+  })
+  service: RailService;
 
   @ApiProperty({
     description: 'Info about token used for payments',
