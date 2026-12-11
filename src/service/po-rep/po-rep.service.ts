@@ -45,8 +45,6 @@ import { F0IdInput } from 'src/utils/validators';
 import { getAddress } from 'viem';
 import { filecoinCalibration } from 'viem/chains';
 import { PoRepPriceOracleService } from '../po-rep-price-oracle/po-rep-price-oracle.service';
-import { UrlFinderDealMeasurement } from '../url-finder/types.url-finder';
-import { UrlFinderService } from '../url-finder/url-finder.service';
 import {
   DealRailState,
   PoRepClient,
@@ -98,6 +96,21 @@ interface OnboardedDeal {
   endedAt: DateTime | null;
 }
 
+interface DealPeriod {
+  dealId: bigint;
+  from: DateTime;
+  to: DateTime;
+}
+
+interface DealMeasurement {
+  testedAt: DateTime;
+  measurementState: string;
+  retrievabilityBps: number | null;
+  bandwidthMbps: number | null;
+  latencyMs: number | null;
+  bmsFailureAttribution: string | null;
+}
+
 interface DealCompliance {
   deal: OnboardedDeal;
   state: PoRepComplianceState;
@@ -125,7 +138,6 @@ export class PoRepService {
     @Inject(RECENT_NODE_CLIENT)
     private readonly recentNodeClient: PoRepPublicClient,
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
-    private readonly urlFinderService: UrlFinderService,
     private readonly configService: ConfigService<PoRepConfig, true>,
   ) {}
 
@@ -315,9 +327,9 @@ export class PoRepService {
 
     return {
       data: results.map((result) => {
-        const averageSla = this.getAverageSla(
-          providersDealsCompliance[result.provider_id] ?? [],
-        );
+        const providerDealsCompliance =
+          providersDealsCompliance[result.provider_id] ?? [];
+        const averageSla = this.getAverageSla(providerDealsCompliance);
 
         return {
           providerId: F0Id.from(result.provider_id).toString(),
@@ -979,16 +991,15 @@ export class PoRepService {
     ]);
 
     const activeDeals = deals.filter((deal) => deal.endedAt === null);
-    const dealsCompliance = await Promise.all(
-      activeDeals.map(async (deal) => {
-        const measurements = await this.urlFinderService.getDealMeasurements(
-          deal.dealId,
-          from,
-          to,
-        );
-
-        return this.getDealCompliance(deal, measurements, from, to);
-      }),
+    const dealsMeasurements = await this.getDealsMeasurements(
+      activeDeals.map((deal) => ({
+        dealId: deal.dealId,
+        from: from,
+        to: to,
+      })),
+    );
+    const dealsCompliance = activeDeals.map((deal, index) =>
+      this.getDealCompliance(deal, dealsMeasurements[index], from, to),
     );
 
     const countDeals = (state: PoRepComplianceState) =>
@@ -1461,7 +1472,7 @@ export class PoRepService {
 
   private getDealCompliance(
     deal: OnboardedDeal,
-    measurements: UrlFinderDealMeasurement[],
+    measurements: DealMeasurement[],
     from: DateTime,
     to: DateTime,
   ): DealCompliance {
@@ -1508,9 +1519,9 @@ export class PoRepService {
 
   private getMeasurementResult(
     deal: OnboardedDeal,
-    measurement: UrlFinderDealMeasurement,
+    measurement: DealMeasurement,
   ): boolean | null {
-    if (measurement.measurement_state === 'failed') {
+    if (measurement.measurementState === 'failed') {
       return false;
     }
 
@@ -1525,9 +1536,9 @@ export class PoRepService {
 
   private getMeasurementSliResults(
     deal: OnboardedDeal,
-    measurement: UrlFinderDealMeasurement,
+    measurement: DealMeasurement,
   ): [indicator: PoRepSLIIndicator, met: boolean | null][] {
-    if (measurement.measurement_state === 'failed') {
+    if (measurement.measurementState === 'failed') {
       return [['retrievability', false]];
     }
 
@@ -1540,21 +1551,16 @@ export class PoRepService {
       [
         'retrievability',
         deal.requiredRetrievabilityBps,
-        measurement.porep_slis.retrievability_bps,
+        measurement.retrievabilityBps,
         false,
       ],
       [
         'bandwidth',
         deal.requiredBandwidthMbps,
-        measurement.porep_slis.bandwidth_mbps,
+        measurement.bandwidthMbps,
         false,
       ],
-      [
-        'latency',
-        deal.requiredLatencyMs,
-        measurement.porep_slis.latency_ms,
-        true,
-      ],
+      ['latency', deal.requiredLatencyMs, measurement.latencyMs, true],
     ];
 
     return sliPairs
@@ -1562,11 +1568,29 @@ export class PoRepService {
       .map(([indicator, requiredValue, measuredValue, reverseCheck]) => [
         indicator,
         measuredValue === null
-          ? null
+          ? this.getMissingBmsSliResult(indicator, measurement)
           : reverseCheck
             ? measuredValue <= requiredValue
             : measuredValue >= requiredValue,
       ]);
+  }
+
+  private getMissingBmsSliResult(
+    indicator: PoRepSLIIndicator,
+    measurement: DealMeasurement,
+  ): boolean | null {
+    if (indicator === 'retrievability') {
+      return null;
+    }
+
+    switch (measurement.bmsFailureAttribution) {
+      case 'provider':
+        return false;
+      case 'infrastructure':
+        return true;
+      default:
+        return null;
+    }
   }
 
   private async getDealsComplianceHistory(
@@ -1590,14 +1614,12 @@ export class PoRepService {
     const historyDeals = deals.filter(
       (deal) => deal.endedAt === null || deal.endedAt >= firstWindowStart,
     );
-    const dealsMeasurements = await Promise.all(
-      historyDeals.map((deal) =>
-        this.urlFinderService.getDealMeasurements(
-          deal.dealId,
-          DateTime.max(deal.onboardedAt, firstWindowStart),
-          deal.endedAt ?? now,
-        ),
-      ),
+    const dealsMeasurements = await this.getDealsMeasurements(
+      historyDeals.map((deal) => ({
+        dealId: deal.dealId,
+        from: DateTime.max(deal.onboardedAt, firstWindowStart),
+        to: deal.endedAt ?? now,
+      })),
     );
 
     const history: DealsComplianceWindow[] = [];
@@ -1617,13 +1639,9 @@ export class PoRepService {
         }
 
         const windowMeasurements = dealsMeasurements[index].filter(
-          (measurement) => {
-            const testedAt = DateTime.fromISO(measurement.tested_at, {
-              zone: 'UTC',
-            });
-
-            return testedAt >= windowStart && testedAt < windowEnd;
-          },
+          (measurement) =>
+            measurement.testedAt >= windowStart &&
+            measurement.testedAt < windowEnd,
         );
 
         return [
@@ -1710,24 +1728,86 @@ export class PoRepService {
           deal.endedAt >= periodStart),
     );
 
-    return Promise.all(
-      periodDeals.map(async (deal) => {
-        const from =
-          periodStart !== null
-            ? DateTime.max(periodStart, deal.onboardedAt)
-            : deal.onboardedAt;
-        const to =
-          deal.endedAt !== null
-            ? DateTime.min(periodEnd, deal.endedAt)
-            : periodEnd;
-        const measurements = await this.urlFinderService.getDealMeasurements(
-          deal.dealId,
-          from,
-          to,
-        );
+    const dealsPeriods = periodDeals.map((deal) => ({
+      dealId: deal.dealId,
+      from:
+        periodStart !== null
+          ? DateTime.max(periodStart, deal.onboardedAt)
+          : deal.onboardedAt,
+      to:
+        deal.endedAt !== null
+          ? DateTime.min(periodEnd, deal.endedAt)
+          : periodEnd,
+    }));
+    const dealsMeasurements = await this.getDealsMeasurements(dealsPeriods);
 
-        return this.getDealCompliance(deal, measurements, from, to);
-      }),
+    return periodDeals.map((deal, index) =>
+      this.getDealCompliance(
+        deal,
+        dealsMeasurements[index],
+        dealsPeriods[index].from,
+        dealsPeriods[index].to,
+      ),
+    );
+  }
+
+  private async getDealsMeasurements(
+    dealsPeriods: DealPeriod[],
+  ): Promise<DealMeasurement[][]> {
+    if (dealsPeriods.length === 0) {
+      return [];
+    }
+
+    const results = await this.queryBuilder
+      .selectFrom('po_rep_deal_sli_measurement')
+      .select([
+        'dealId',
+        'testedAt',
+        'measurementState',
+        'retrievabilityBps',
+        'bandwidthMbps',
+        'latencyMs',
+        'bmsFailureAttribution',
+      ])
+      .where(
+        'dealId',
+        'in',
+        uniq(dealsPeriods.map((dealPeriod) => dealPeriod.dealId.toString())),
+      )
+      .where(
+        'testedAt',
+        '>=',
+        DateTime.min(
+          ...dealsPeriods.map((dealPeriod) => dealPeriod.from),
+        ).toJSDate(),
+      )
+      .where(
+        'testedAt',
+        '<=',
+        DateTime.max(
+          ...dealsPeriods.map((dealPeriod) => dealPeriod.to),
+        ).toJSDate(),
+      )
+      .execute();
+
+    const dealsMeasurements = groupBy(
+      results.map((result) => ({
+        dealId: result.dealId,
+        testedAt: DateTime.fromJSDate(result.testedAt, { zone: 'UTC' }),
+        measurementState: result.measurementState,
+        retrievabilityBps: result.retrievabilityBps,
+        bandwidthMbps: result.bandwidthMbps,
+        latencyMs: result.latencyMs,
+        bmsFailureAttribution: result.bmsFailureAttribution,
+      })),
+      (measurement) => measurement.dealId,
+    );
+
+    return dealsPeriods.map(({ dealId, from, to }) =>
+      (dealsMeasurements[dealId.toString()] ?? []).filter(
+        (measurement) =>
+          measurement.testedAt >= from && measurement.testedAt <= to,
+      ),
     );
   }
 

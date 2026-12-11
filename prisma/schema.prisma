@@ -155,6 +155,19 @@ model po_rep_deal_pieces {
   @@id([deal_id, piece_cid])
 }
 
+model po_rep_deal_sli_measurement {
+  id                    String   @id @db.Uuid
+  dealId                BigInt
+  testedAt              DateTime @db.Timestamptz(3)
+  measurementState      String
+  retrievabilityBps     Int?
+  bandwidthMbps         Int?
+  latencyMs             Int?
+  bmsFailureAttribution String?
+
+  @@index([dealId, testedAt])
+}
+
 model filecoin_pay_rail {
   railId              BigInt  @id
   token               String
