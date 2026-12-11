@@ -4,7 +4,7 @@ import {
   Logger,
   OnApplicationBootstrap,
 } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import {
   HealthCheckError,
   HealthIndicator,
@@ -63,7 +63,7 @@ export class UrlFinderSliSyncJobService
     void this.runUrlFinderSliSyncJob();
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_4PM)
+  @Cron('0 21 * * *', { timeZone: 'UTC' })
   public async runUrlFinderSliSyncJob() {
     if (!this.jobInProgress) {
       this.jobInProgress = true;
@@ -219,6 +219,8 @@ export class UrlFinderSliSyncJobService
               retrievabilityBps: measurement.porep_slis.retrievability_bps,
               bandwidthMbps: measurement.porep_slis.bandwidth_mbps,
               latencyMs: measurement.porep_slis.latency_ms,
+              bmsFailureAttribution:
+                measurement.bms_outcome?.failure_attribution ?? null,
             })),
           )
           .onConflict((oc) => oc.column('id').doNothing())

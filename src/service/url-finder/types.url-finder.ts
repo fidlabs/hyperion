@@ -9,6 +9,10 @@ export interface UrlFinderDealBmsResult {
   status: string;
 }
 
+export interface UrlFinderDealBmsOutcome {
+  failure_attribution: string | null;
+}
+
 export interface UrlFinderDealMeasurement {
   id: string;
   deal_id: string;
@@ -17,6 +21,7 @@ export interface UrlFinderDealMeasurement {
   porep_slis: UrlFinderDealPorepSlis;
   bms_results: UrlFinderDealBmsResult[];
   bms_next_cursor: string | null;
+  bms_outcome: UrlFinderDealBmsOutcome | null;
 }
 
 export interface UrlFinderDealSliHistoryResponse {
