@@ -1538,7 +1538,7 @@ export class PoRepService {
     deal: OnboardedDeal,
     measurement: DealMeasurement,
   ): [indicator: PoRepSLIIndicator, met: boolean | null][] {
-    if (measurement.measurement_state === 'failed') {
+    if (measurement.measurementState === 'failed') {
       return [['retrievability', false]];
     }
 
