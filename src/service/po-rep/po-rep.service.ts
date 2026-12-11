@@ -108,6 +108,7 @@ interface DealMeasurement {
   retrievabilityBps: number | null;
   bandwidthMbps: number | null;
   latencyMs: number | null;
+  bmsFailureAttribution: string | null;
 }
 
 interface DealCompliance {
@@ -1582,11 +1583,29 @@ export class PoRepService {
       .map(([indicator, requiredValue, measuredValue, reverseCheck]) => [
         indicator,
         measuredValue === null
-          ? null
+          ? this.getMissingBmsSliResult(indicator, measurement)
           : reverseCheck
             ? measuredValue <= requiredValue
             : measuredValue >= requiredValue,
       ]);
+  }
+
+  private getMissingBmsSliResult(
+    indicator: PoRepSLIIndicator,
+    measurement: DealMeasurement,
+  ): boolean | null {
+    if (indicator === 'retrievability') {
+      return null;
+    }
+
+    switch (measurement.bmsFailureAttribution) {
+      case 'provider':
+        return false;
+      case 'infrastructure':
+        return true;
+      default:
+        return null;
+    }
   }
 
   private async getDealsComplianceHistory(
@@ -1763,6 +1782,7 @@ export class PoRepService {
         'retrievabilityBps',
         'bandwidthMbps',
         'latencyMs',
+        'bmsFailureAttribution',
       ])
       .where(
         'dealId',
@@ -1793,6 +1813,7 @@ export class PoRepService {
         retrievabilityBps: result.retrievabilityBps,
         bandwidthMbps: result.bandwidthMbps,
         latencyMs: result.latencyMs,
+        bmsFailureAttribution: result.bmsFailureAttribution,
       })),
       (measurement) => measurement.dealId,
     );

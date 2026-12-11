@@ -156,13 +156,14 @@ model po_rep_deal_pieces {
 }
 
 model po_rep_deal_sli_measurement {
-  id                String   @id @db.Uuid
-  dealId            BigInt
-  testedAt          DateTime @db.Timestamptz(3)
-  measurementState  String
-  retrievabilityBps Int?
-  bandwidthMbps     Int?
-  latencyMs         Int?
+  id                    String   @id @db.Uuid
+  dealId                BigInt
+  testedAt              DateTime @db.Timestamptz(3)
+  measurementState      String
+  retrievabilityBps     Int?
+  bandwidthMbps         Int?
+  latencyMs             Int?
+  bmsFailureAttribution String?
 
   @@index([dealId, testedAt])
 }
