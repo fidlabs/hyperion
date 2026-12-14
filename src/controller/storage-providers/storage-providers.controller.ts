@@ -205,6 +205,11 @@ export class StorageProvidersController extends ControllerBase {
       totalProvidersCount: this.fcssOnly(fcss.totalProvidersCount),
       activeProvidersCount: this.fcssOnly(fcss.activeProvidersCount),
       stablecoinEarningsUSD: this.fcssOnly(fcss.stablecoinEarningsUSD),
+      earningsByToken: {
+        total: fcss.earningsByToken,
+        fcss: fcss.earningsByToken,
+        fwss: null,
+      },
       averageSla: this.fcssOnly(fcss.averageSla),
     };
   }
