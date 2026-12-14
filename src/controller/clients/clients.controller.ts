@@ -18,16 +18,14 @@ import {
 } from '@nestjs/swagger';
 import { ClientsService } from 'src/service/clients/clients.service';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
-import {
-  PoRepClient,
-  PoRepClientParameters,
-} from 'src/service/po-rep/types.po-rep';
+import { PoRepClientParameters } from 'src/service/po-rep/types.po-rep';
 import {
   ControllerBase,
   StatisticsPeriodBoundaries,
 } from '../base/controller-base';
 import { StatisticsRequest } from '../base/types.controller-base';
 import {
+  ClientDetails,
   ClientsHistoryEntry,
   ClientsHistoryRequest,
   ClientsList,
@@ -231,7 +229,7 @@ export class ClientsController extends ControllerBase {
       'Get aggregates of a single client (payer wallet) and services used by it',
   })
   @ApiOkResponse({
-    type: PoRepClient,
+    type: ClientDetails,
   })
   @ApiBadRequestResponse({
     description: 'Invalid client address',
@@ -241,8 +239,11 @@ export class ClientsController extends ControllerBase {
   })
   public async getClient(
     @Param() { clientAddress }: PoRepClientParameters,
-  ): Promise<PoRepClient> {
-    const client = await this.poRepService.getClient(clientAddress);
+  ): Promise<ClientDetails> {
+    const [client, walletStatus] = await Promise.all([
+      this.poRepService.getClient(clientAddress),
+      this.clientsService.getClientWalletStatus(clientAddress),
+    ]);
 
     if (!client) {
       throw new NotFoundException(
@@ -250,7 +251,7 @@ export class ClientsController extends ControllerBase {
       );
     }
 
-    return client;
+    return new ClientDetails({ ...client, walletStatus: walletStatus });
   }
 
   private async getPeriodStatistics({
