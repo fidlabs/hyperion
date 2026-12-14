@@ -1,4 +1,10 @@
-import { ApiProperty, IntersectionType, PickType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  PickType,
+} from '@nestjs/swagger';
+import { IsEthereumAddress, IsOptional } from 'class-validator';
 import {
   DealRailState,
   PaginationMetadata,
@@ -8,14 +14,45 @@ import {
 import {
   ServiceType,
   ServiceTypeSplitValue,
-  ServiceTypeValue,
   StatisticsRequest,
 } from '../base/types.controller-base';
 
 export class EconomicsHistoryRequest extends IntersectionType(
   StatisticsRequest,
   PoRepHistoryParameters,
-) {}
+) {
+  @ApiProperty({
+    description:
+      'Address of the token to return amounts in, one of GET /economics/tokens',
+  })
+  @IsEthereumAddress()
+  token: string;
+}
+
+export class EconomicsServiceAmount {
+  @ApiProperty({
+    description: `Amount for all requested services, in base units of the
+      token. Services that are not implemented yet are not included.`,
+    type: String,
+    nullable: true,
+  })
+  total: string | null;
+
+  @ApiProperty({
+    description: 'Amount for FCSS, null if not requested or unavailable',
+    type: String,
+    nullable: true,
+  })
+  fcss: string | null;
+
+  @ApiProperty({
+    description:
+      'Amount for FWSS, null if not requested, unavailable or not implemented yet',
+    type: String,
+    nullable: true,
+  })
+  fwss: string | null;
+}
 
 export class EconomicsRevenueHistoryEntry {
   @ApiProperty({
@@ -24,10 +61,11 @@ export class EconomicsRevenueHistoryEntry {
   date: string;
 
   @ApiProperty({
-    description: `Total amount settled on Filecoin Pay rails of deals in the
-      window, in USD, before fees. One-time payments are not included.`,
+    description: `Total amount settled in the requested token on Filecoin Pay
+      rails of deals in the window, in base units of the token, before fees.
+      One-time payments are not included.`,
   })
-  revenueUSD: ServiceTypeValue;
+  revenue: EconomicsServiceAmount;
 }
 
 export class EconomicsFeeShareHistoryEntry {
@@ -37,8 +75,8 @@ export class EconomicsFeeShareHistoryEntry {
   date: string;
 
   @ApiProperty({
-    description: `Share of the total amount settled on Filecoin Pay rails of
-      deals in the window that is not paid out as net amount, calculated as
+    description: `Share of the total amount settled in the requested token on
+      Filecoin Pay rails of deals in the window that is not paid out as net amount, calculated as
       (total - net) / total. Null when nothing was settled in the window.
       One-time payments are not included.`,
   })
@@ -48,7 +86,15 @@ export class EconomicsFeeShareHistoryEntry {
 export class EconomicsRailsRequest extends IntersectionType(
   PickType(StatisticsRequest, ['service']),
   PaginationParameters,
-) {}
+) {
+  @ApiPropertyOptional({
+    description:
+      'Address of the token to filter rails by, one of GET /economics/tokens',
+  })
+  @IsOptional()
+  @IsEthereumAddress()
+  token?: string;
+}
 
 export class EconomicsRail {
   @ApiProperty({
@@ -82,9 +128,15 @@ export class EconomicsRail {
   railState: DealRailState | null;
 
   @ApiProperty({
-    description: 'Predicted revenue of the deal for its whole duration, in USD',
+    description: 'Address of the token used for payments on the rail',
   })
-  predictedRevenueUSD: number;
+  tokenAddress: string;
+
+  @ApiProperty({
+    description: `Predicted revenue of the deal for its whole duration, in base
+      units of the rail token`,
+  })
+  predictedRevenue: string;
 
   @ApiProperty({
     description: 'Count of settlements on the rail',
@@ -92,9 +144,9 @@ export class EconomicsRail {
   settlementsCount: number;
 
   @ApiProperty({
-    description: 'Total amount settled on the rail, in USD',
+    description: 'Total amount settled on the rail, in base units of the token',
   })
-  amountSettledUSD: number;
+  amountSettled: string;
 
   @ApiProperty({
     description: 'ISO Datetime of the last settlement, null when not settled',
@@ -116,4 +168,21 @@ export class EconomicsRails {
     type: PaginationMetadata,
   })
   pagination: PaginationMetadata;
+}
+
+export class EconomicsToken {
+  @ApiProperty({
+    description: 'ERC20 token address',
+  })
+  address: string;
+
+  @ApiProperty({
+    description: 'ERC20 token symbol',
+  })
+  symbol: string;
+
+  @ApiProperty({
+    description: 'ERC20 token decimal places',
+  })
+  decimals: number;
 }

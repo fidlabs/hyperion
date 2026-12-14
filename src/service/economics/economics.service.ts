@@ -1,15 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
-import { uniq } from 'lodash';
 import { DateTime } from 'luxon';
-import { Prisma as PrismaRuntime } from '../../generated/prisma/client';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
 import { PoRepPublicClient, RECENT_NODE_CLIENT } from 'src/po-rep-indexer';
 import { filecoinBlockHeightToDate, stringToNumber } from 'src/utils/utils';
 import { filecoinCalibration } from 'viem/chains';
 import { ERC20TokenInfoService } from '../erc20-token-info/erc20-token-info.service';
-import { PoRepPriceOracleService } from '../po-rep-price-oracle/po-rep-price-oracle.service';
 import { PoRepService } from '../po-rep/po-rep.service';
 import { DealRailState, PoRepHistoryParameters } from '../po-rep/types.po-rep';
 import {
@@ -17,10 +14,9 @@ import {
   EconomicsServiceRails,
   EconomicsServiceRailsParameters,
   EconomicsServiceRevenueHistoryEntry,
+  EconomicsServiceToken,
   EconomicsServiceType,
 } from './types.economics';
-
-const Decimal = PrismaRuntime.Decimal;
 
 @Injectable()
 export class EconomicsService {
@@ -30,25 +26,29 @@ export class EconomicsService {
     private readonly recentNodeClient: PoRepPublicClient,
     private readonly poRepService: PoRepService,
     private readonly tokenInfoService: ERC20TokenInfoService,
-    private readonly priceOracle: PoRepPriceOracleService,
   ) {}
 
   public async getRevenueHistory(
+    tokenAddress: string,
     service: EconomicsServiceType | 'all',
     periodStart: DateTime | null,
     windowSize: PoRepHistoryParameters['windowSize'],
   ): Promise<EconomicsServiceRevenueHistoryEntry[]> {
     const fcss =
       service !== 'fwss'
-        ? await this.poRepService.getRevenueHistory(periodStart, windowSize)
+        ? await this.poRepService.getRevenueHistory(
+            tokenAddress,
+            periodStart,
+            windowSize,
+          )
         : [];
 
     return fcss.map((entry) => {
       return {
         date: entry.date,
-        revenueUSD: {
-          total: entry.revenueUSD,
-          fcss: entry.revenueUSD,
+        revenue: {
+          total: entry.revenue,
+          fcss: entry.revenue,
           fwss: null,
         },
       };
@@ -56,13 +56,18 @@ export class EconomicsService {
   }
 
   public async getFeeShareHistory(
+    tokenAddress: string,
     service: EconomicsServiceType | 'all',
     periodStart: DateTime | null,
     windowSize: PoRepHistoryParameters['windowSize'],
   ): Promise<EconomicsServiceFeeShareHistoryEntry[]> {
     const fcss =
       service !== 'fwss'
-        ? await this.poRepService.getFeeShareHistory(periodStart, windowSize)
+        ? await this.poRepService.getFeeShareHistory(
+            tokenAddress,
+            periodStart,
+            windowSize,
+          )
         : [];
 
     return fcss.map((entry) => {
@@ -78,6 +83,7 @@ export class EconomicsService {
 
   public async getRails({
     service = 'all',
+    tokenAddress,
     limit = 0,
     page = 1,
   }: EconomicsServiceRailsParameters): Promise<EconomicsServiceRails> {
@@ -101,6 +107,9 @@ export class EconomicsService {
       .selectAll()
       .$if(service !== 'all', (query) =>
         query.where('er.service', '=', service as EconomicsServiceType),
+      )
+      .$if(tokenAddress !== undefined, (query) =>
+        query.where('er.token_address', '=', tokenAddress as string),
       );
     let resultsQuery = baseQuery.orderBy('rail_id', 'desc');
 
@@ -117,44 +126,21 @@ export class EconomicsService {
     ]);
 
     const totalCount = stringToNumber(countResult.count.toString()) ?? 0;
-    const uniqueTokens = uniq(results.map((result) => result.token_address));
-    const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
 
     return {
       data: results.map((result) => {
-        const tokenDetails = tokensDetails.get(result.token_address);
-        const tokenExchangeRateUSD = tokensExchangeRatesUSD.get(
-          result.token_address,
-        );
-
-        if (!tokenDetails || !tokenExchangeRateUSD) {
-          throw new Error(
-            `Exchange rate or info not found for token "${result.token_address}"`,
-          );
-        }
-
-        const tokenExponent = 10n ** BigInt(tokenDetails.tokenDecimals);
-        const toUSD = (amount: string | number | bigint | null) =>
-          Decimal((amount ?? 0).toString())
-            .div(tokenExponent.toString())
-            .mul(tokenExchangeRateUSD)
-            .toDecimalPlaces(2)
-            .toNumber();
-
         return {
           railId: result.rail_id.toString(),
           service: result.service,
           clientAddress: result.client_address,
           manifestHash: result.manifest_hash,
           railState: result.rail_state as DealRailState | null,
-          predictedRevenueUSD: toUSD(result.predicted_deal_revenue),
+          tokenAddress: result.token_address,
+          predictedRevenue: (result.predicted_deal_revenue ?? 0).toString(),
           settlementsCount:
             stringToNumber((result.total_settlements_count ?? 0).toString()) ??
             0,
-          amountSettledUSD: toUSD(result.total_amount_settled),
+          amountSettled: (result.total_amount_settled ?? 0).toString(),
           lastSettlementAt:
             result.last_settlement_epoch !== null
               ? filecoinBlockHeightToDate(
@@ -170,6 +156,26 @@ export class EconomicsService {
         totalCount: totalCount,
       },
     };
+  }
+
+  public async getTokens(): Promise<EconomicsServiceToken[]> {
+    const rails = await this.queryBuilder
+      .selectFrom('filecoin_pay_rail')
+      .select('token')
+      .distinct()
+      .orderBy('token')
+      .execute();
+    const tokensDetails = await this.tokenInfoService.getTokensDetails(
+      rails.map((rail) => rail.token),
+    );
+
+    return [...tokensDetails.values()].map((tokenDetails) => {
+      return {
+        address: tokenDetails.tokenAddress,
+        symbol: tokenDetails.tokenSymbol,
+        decimals: tokenDetails.tokenDecimals,
+      };
+    });
   }
 
   private isTestnet(): boolean {

@@ -561,15 +561,16 @@ export class PoRepDealsValueHistoryEntry {
   date: string;
 
   @ApiProperty({
-    description: 'Total value of deals accepted in entry window in USD',
+    description:
+      'Total value of deals accepted in entry window in USD, summed over USD stablecoins only (USDFC, axlUSDC)',
   })
-  volumeUSD: number;
+  stablecoinVolumeUSD: number;
 
   @ApiProperty({
     description:
-      'Cumulative total value of accepted deals in USD, up to entry date',
+      'Cumulative total value of accepted deals in USD, summed over USD stablecoins only (USDFC, axlUSDC), up to entry date',
   })
-  cumulativeTotalUSD: number;
+  stablecoinCumulativeTotalUSD: number;
 }
 
 // Deals payments history
@@ -580,15 +581,16 @@ export class PoRepDealsPaymentsHistoryEntry {
   date: string;
 
   @ApiProperty({
-    description: 'Daily volume of payments in USD',
+    description:
+      'Daily volume of payments in USD, summed over USD stablecoins only (USDFC, axlUSDC)',
   })
-  volumeUSD: number;
+  stablecoinVolumeUSD: number;
 
   @ApiProperty({
     description:
-      'Cumulative amount of payments in USD up to the given window end date',
+      'Cumulative amount of payments in USD, summed over USD stablecoins only (USDFC, axlUSDC), up to the given window end date',
   })
-  cumulativeTotalUSD: number;
+  stablecoinCumulativeTotalUSD: number;
 }
 
 export class PoRepOnboardedDataHistoryParameters extends PoRepHistoryParameters {
@@ -639,7 +641,7 @@ export class PoRepProviderStorageStatistics {
 export interface PoRepProvidersStatistics {
   totalProvidersCount: number;
   activeProvidersCount: number;
-  earningsUSD: number;
+  stablecoinEarningsUSD: number;
   averageSla: number | null;
 }
 
@@ -679,7 +681,7 @@ export interface PoRepClientsRevenueConcentrationHistoryEntry {
 
 export interface PoRepRevenueHistoryEntry {
   date: string;
-  revenueUSD: number;
+  revenue: string;
 }
 
 export interface PoRepFeeShareHistoryEntry {
@@ -694,7 +696,7 @@ export interface PoRepProvidersEarningsAgainstSla {
   slaTarget: number;
   providers: {
     providerId: string;
-    earningsUSD: number;
+    stablecoinEarningsUSD: number;
     averageSla: number | null;
   }[];
 }
@@ -724,20 +726,22 @@ export class PoRepProviderEconomicsStatistics {
   activeRailsCount: number;
 
   @ApiProperty({
-    description: 'Total revenue earned and predicted in USD.',
+    description:
+      'Total revenue earned and predicted in USD, summed over USD stablecoins only (USDFC, axlUSDC).',
   })
-  totalRevenueUSD: number;
+  stablecoinTotalRevenueUSD: number;
 
   @ApiProperty({
-    description: 'Value locked in ongoing deals, in USD.',
+    description:
+      'Value locked in ongoing deals, in USD, summed over USD stablecoins only (USDFC, axlUSDC).',
   })
-  predictedRevenueUSD: number;
+  stablecoinPredictedRevenueUSD: number;
 
   @ApiProperty({
-    description: `Total amount settled for all deals in USD. Includes network
+    description: `Total amount settled for all deals in USD, summed over USD stablecoins only (USDFC, axlUSDC). Includes network
       fees and operator commission.`,
   })
-  totalSettledUSD: number;
+  stablecoinTotalSettledUSD: number;
 
   @ApiProperty({
     description:
@@ -1069,9 +1073,9 @@ export class PoRepClient {
 
   @ApiProperty({
     description: `Amount settled on client's PoRep market rails in the last 30
-      days, in USD. Includes network fees and operator commission.`,
+      days, in USD, summed over USD stablecoins only (USDFC, axlUSDC). Includes network fees and operator commission.`,
   })
-  spendLast30DaysUSD: number;
+  stablecoinSpendLast30DaysUSD: number;
 
   constructor(client: PoRepClient) {
     Object.assign(this, client);

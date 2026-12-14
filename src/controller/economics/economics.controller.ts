@@ -7,6 +7,7 @@ import {
   ApiOperation,
 } from '@nestjs/swagger';
 import { EconomicsService } from 'src/service/economics/economics.service';
+import { getAddress } from 'viem';
 import { ControllerBase } from '../base/controller-base';
 import {
   EconomicsFeeShareHistoryEntry,
@@ -14,6 +15,7 @@ import {
   EconomicsRails,
   EconomicsRailsRequest,
   EconomicsRevenueHistoryEntry,
+  EconomicsToken,
 } from './types.economics';
 
 @Controller('economics')
@@ -46,11 +48,13 @@ export class EconomicsController extends ControllerBase {
       period = '30d',
       service = 'all',
       windowSize = 'month',
+      token,
     }: EconomicsHistoryRequest,
   ): Promise<EconomicsRevenueHistoryEntry[]> {
     this.validateServiceImplemented(service);
 
     return this.economicsService.getRevenueHistory(
+      getAddress(token),
       service,
       this.getStatisticsPeriods(period).current.periodStart,
       windowSize,
@@ -77,11 +81,13 @@ export class EconomicsController extends ControllerBase {
       period = '30d',
       service = 'all',
       windowSize = 'month',
+      token,
     }: EconomicsHistoryRequest,
   ): Promise<EconomicsFeeShareHistoryEntry[]> {
     this.validateServiceImplemented(service);
 
     return this.economicsService.getFeeShareHistory(
+      getAddress(token),
       service,
       this.getStatisticsPeriods(period).current.periodStart,
       windowSize,
@@ -103,14 +109,26 @@ export class EconomicsController extends ControllerBase {
     description: 'List for FWSS is not implemented yet',
   })
   public async getRails(
-    @Query() { service = 'all', limit, page }: EconomicsRailsRequest,
+    @Query() { service = 'all', token, limit, page }: EconomicsRailsRequest,
   ): Promise<EconomicsRails> {
     this.validateServiceImplemented(service);
 
     return this.economicsService.getRails({
       service: service,
+      tokenAddress: token !== undefined ? getAddress(token) : undefined,
       limit: limit,
       page: page,
     });
+  }
+
+  @Get('/tokens')
+  @ApiOperation({
+    summary: 'Get list of tokens used by Filecoin Pay rails',
+  })
+  @ApiOkResponse({
+    type: [EconomicsToken],
+  })
+  public async getTokens(): Promise<EconomicsToken[]> {
+    return this.economicsService.getTokens();
   }
 }
