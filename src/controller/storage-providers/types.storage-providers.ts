@@ -64,6 +64,17 @@ export class StorageProviderEarningsAgainstSla {
   stablecoinEarningsUSD: number;
 
   @ApiProperty({
+    description:
+      'Net amount settled to the provider in the period, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  earningsByToken: Record<string, bigint>;
+
+  @ApiProperty({
     description: `Average SLA of provider deals active in the period, eg.
       average share of URL Finder measurements in which all SLIs required by
       the deal were met. Null when none of the deals was measured in the
@@ -142,6 +153,37 @@ export class StorageProvidersSlaHistory {
   data: StorageProvidersSlaHistoryEntry[];
 }
 
+export class StorageProvidersEarningsByToken {
+  @ApiProperty({
+    description:
+      'Value for all requested services, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  total: Record<string, bigint>;
+
+  @ApiProperty({
+    description: 'Value for FCSS, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  fcss: Record<string, bigint>;
+
+  @ApiProperty({
+    description: 'Value for FWSS, null until FWSS is implemented',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    nullable: true,
+  })
+  fwss: Record<string, bigint> | null;
+}
+
 export class StorageProvidersPeriodStatistics {
   @ApiProperty({
     description: 'ISO Datetime of the period start, null for "all" period',
@@ -173,6 +215,12 @@ export class StorageProvidersPeriodStatistics {
       'Net amount settled to providers in the period, in USD, summed over USD stablecoins only (USDFC, axlUSDC)',
   })
   stablecoinEarningsUSD: ServiceTypeValue;
+
+  @ApiProperty({
+    description:
+      'Net amount settled to providers in the period, per service and token address, in token base units',
+  })
+  earningsByToken: StorageProvidersEarningsByToken;
 
   @ApiProperty({
     description: `Average SLA of deals active in the period, eg. average share

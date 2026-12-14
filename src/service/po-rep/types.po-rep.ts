@@ -571,6 +571,28 @@ export class PoRepDealsValueHistoryEntry {
       'Cumulative total value of accepted deals in USD, summed over USD stablecoins only (USDFC, axlUSDC), up to entry date',
   })
   stablecoinCumulativeTotalUSD: number;
+
+  @ApiProperty({
+    description:
+      'Total value of deals accepted in entry window, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  volumeByToken: Record<string, bigint>;
+
+  @ApiProperty({
+    description:
+      'Cumulative total value of accepted deals up to entry date, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  cumulativeTotalByToken: Record<string, bigint>;
 }
 
 // Deals payments history
@@ -591,6 +613,28 @@ export class PoRepDealsPaymentsHistoryEntry {
       'Cumulative amount of payments in USD, summed over USD stablecoins only (USDFC, axlUSDC), up to the given window end date',
   })
   stablecoinCumulativeTotalUSD: number;
+
+  @ApiProperty({
+    description:
+      'Volume of payments in entry window, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  volumeByToken: Record<string, bigint>;
+
+  @ApiProperty({
+    description:
+      'Cumulative amount of payments up to the given window end date, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  cumulativeTotalByToken: Record<string, bigint>;
 }
 
 export class PoRepOnboardedDataHistoryParameters extends PoRepHistoryParameters {
@@ -642,6 +686,7 @@ export interface PoRepProvidersStatistics {
   totalProvidersCount: number;
   activeProvidersCount: number;
   stablecoinEarningsUSD: number;
+  earningsByToken: Record<string, bigint>;
   averageSla: number | null;
 }
 
@@ -697,6 +742,7 @@ export interface PoRepProvidersEarningsAgainstSla {
   providers: {
     providerId: string;
     stablecoinEarningsUSD: number;
+    earningsByToken: Record<string, bigint>;
     averageSla: number | null;
   }[];
 }
@@ -742,6 +788,39 @@ export class PoRepProviderEconomicsStatistics {
       fees and operator commission.`,
   })
   stablecoinTotalSettledUSD: number;
+
+  @ApiProperty({
+    description:
+      'Total revenue earned and predicted, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  totalRevenueByToken: Record<string, bigint>;
+
+  @ApiProperty({
+    description:
+      'Value locked in ongoing deals, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  predictedRevenueByToken: Record<string, bigint>;
+
+  @ApiProperty({
+    description:
+      'Total amount settled for all deals, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  totalSettledByToken: Record<string, bigint>;
 
   @ApiProperty({
     description:
@@ -1076,6 +1155,17 @@ export class PoRepClient {
       days, in USD, summed over USD stablecoins only (USDFC, axlUSDC). Includes network fees and operator commission.`,
   })
   stablecoinSpendLast30DaysUSD: number;
+
+  @ApiProperty({
+    description:
+      'Amount settled on client PoRep market rails in the last 30 days, per token address, in token base units',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: {
+      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
+    },
+  })
+  spendLast30DaysByToken: Record<string, bigint>;
 
   constructor(client: PoRepClient) {
     Object.assign(this, client);
