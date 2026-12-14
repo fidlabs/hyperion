@@ -5,14 +5,6 @@ import { DateTime } from 'luxon';
 import { Prisma as PrismaRuntime } from '../../generated/prisma/client';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { PrismaService } from 'src/db/prisma.service';
-import {
-  createPoRepClientDealsHistoryQuery,
-  createPoRepClientsHistoryQuery,
-  createPoRepClientSpendQuery,
-  createPoRepClientsStatisticsQuery,
-  createPoRepClientStatisticsQuery,
-  createPoRepReturningClientsHistoryQuery,
-} from 'src/db/queries/po-rep-clients.query';
 import { createPoRepDealsPaymentsHistoryQuery } from 'src/db/queries/po-rep-deals-payments-history.query';
 import { createPoRepDealsValueHistoryQuery } from 'src/db/queries/po-rep-deals-value-history.query';
 import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
@@ -21,16 +13,33 @@ import { createPoRepOnboardedDataHistoryQuery } from 'src/db/queries/po-rep-onbo
 import { createPoRepOnboardedDealsQuery } from 'src/db/queries/po-rep-onboarded-deals.query';
 import { createPoRepProviderEconomicsStatisticsQuery } from 'src/db/queries/po-rep-provider-economics-statistics.query';
 import { createPoRepProviderStorageStatisticsQuery } from 'src/db/queries/po-rep-provider-storage-statistics.query';
+import { F0IdInput } from 'src/utils/validators';
+import { getAddress } from 'viem';
+import { filecoinCalibration } from 'viem/chains';
+import { PoRepPriceOracleService } from '../po-rep-price-oracle/po-rep-price-oracle.service';
+import { StatisticsPeriodBoundaries } from 'src/controller/base/controller-base';
+
+import {
+  createPoRepClientDealsHistoryQuery,
+  createPoRepClientsHistoryQuery,
+  createPoRepClientSpendQuery,
+  createPoRepClientsStatisticsQuery,
+  createPoRepClientStatisticsQuery,
+  createPoRepReturningClientsHistoryQuery,
+} from 'src/db/queries/po-rep-clients.query';
+
 import {
   createPoRepActiveProvidersCountQuery,
   createPoRepProvidersEarningsQuery,
   createPoRepProvidersHistoryQuery,
 } from 'src/db/queries/po-rep-providers-statistics.query';
+
 import {
   PoRepConfig,
   PoRepPublicClient,
   RECENT_NODE_CLIENT,
 } from 'src/po-rep-indexer';
+
 import {
   arrayAverage,
   dateToFilecoinBlockHeight,
@@ -41,10 +50,7 @@ import {
   stringToBool,
   stringToNumber,
 } from 'src/utils/utils';
-import { F0IdInput } from 'src/utils/validators';
-import { getAddress } from 'viem';
-import { filecoinCalibration } from 'viem/chains';
-import { PoRepPriceOracleService } from '../po-rep-price-oracle/po-rep-price-oracle.service';
+
 import {
   DealRailState,
   PoRepClientsHistoryEntry,
@@ -58,8 +64,6 @@ import {
   PoRepDeal,
   GetPoRepDealsResponse,
   GetPoRepDealsRequest,
-  GetPaymentsHistoryResponse,
-  GetPaymentsHistoryRequest,
   GetDealsValueHistoryResponse,
   GetDealsValueHistoryRequest,
   PoRepHistoryParameters,
@@ -69,15 +73,11 @@ import {
   GetProviderEconomicsStatisticsResponse,
   PoRepProvidersEarningsAgainstSla,
   PoRepProvidersHistoryEntry,
-  PoRepProvidersSlaHistory,
   PoRepProvidersStatistics,
   PoRepProviderStatus,
   PoRepReturningClientsHistoryEntry,
   PoRepFeeShareHistoryEntry,
   PoRepRevenueHistoryEntry,
-  PoRepSLIComplianceHistoryEntry,
-  PoRepSLIComplianceHistoryParameters,
-  PoRepSLIComplianceHistoryStateValues,
   GetProviderStorageStatisticsResponse,
   GetSLIComplianceHistoryResponse,
   GetSLIComplianceHistoryRequest,
@@ -86,13 +86,15 @@ import {
   TokenAmount,
   GetProvidersListRequest,
   GetProvidersListResponse,
+  GetPaymentsHistoryRequest,
+  GetPaymentsHistoryResponse,
+  PoRepProvidersSlaHistory,
 } from './types.po-rep';
+
 import {
   ERC20TokenInfoService,
   TokenDetails,
 } from '../erc20-token-info/erc20-token-info.service';
-import { ERC20TokenInfoService } from '../erc20-token-info/erc20-token-info.service';
-import { StatisticsPeriodBoundaries } from 'src/controller/base/controller-base';
 
 interface OnboardedDeal {
   dealId: bigint;
@@ -573,7 +575,7 @@ export class PoRepService {
       createPoRepActiveProvidersCountQuery(this.queryBuilder, {
         periodEndEpoch: periodEndEpoch,
       }).executeTakeFirstOrThrow(),
-      this.getProvidersEarningsUSD(period),
+      this.getProvidersEarnings(period),
       this.getPeriodDealsCompliance(period),
     ]);
 
@@ -606,8 +608,8 @@ export class PoRepService {
   public async getProvidersEarningsAgainstSla(
     period: StatisticsPeriodBoundaries,
   ): Promise<PoRepProvidersEarningsAgainstSla> {
-    const [providersEarningsUSD, dealsCompliance] = await Promise.all([
-      this.getProvidersEarningsUSD(period),
+    const [providersEarnings, dealsCompliance] = await Promise.all([
+      this.getProvidersEarnings(period),
       this.getPeriodDealsCompliance(period),
     ]);
 
@@ -771,9 +773,11 @@ export class PoRepService {
     )
       .toUTC()
       .startOf(windowSize);
+
     const endDate = DateTime.utc().startOf(windowSize);
     const entriesCount =
       endDate.diff(startDate, windowSize)[`${windowSize}s`] + 1;
+
     const uniqueTokens = uniq(data.map((item) => item.token_address));
     const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
       this.tokenInfoService.getTokensDetails(uniqueTokens),
@@ -784,6 +788,7 @@ export class PoRepService {
       data.filter((item) => item.window_start !== null),
       (item) => DateTime.fromJSDate(item.window_start).toISODate(),
     );
+
     const clientsRevenueUSD = new Map<string, PrismaRuntime.Decimal>();
 
     const history = [...new Array(entriesCount)].map((_, index) => {
@@ -816,10 +821,12 @@ export class PoRepService {
       const revenuesUSD = [...clientsRevenueUSD.values()].sort((a, b) =>
         b.comparedTo(a),
       );
+
       const stablecoinTotalRevenueUSD = revenuesUSD.reduce(
         (totalUSD, revenueUSD) => totalUSD.add(revenueUSD),
         Decimal(0),
       );
+
       const topClientsRevenueUSD = revenuesUSD
         .slice(0, topClientsCount)
         .reduce((totalUSD, revenueUSD) => totalUSD.add(revenueUSD), Decimal(0));
@@ -844,6 +851,7 @@ export class PoRepService {
       netAmounts: 'false',
       windowSize: windowSize,
     });
+
     const history = volumeHistory.map((entry) => {
       return {
         date: entry.date,
@@ -892,18 +900,18 @@ export class PoRepService {
   }
 
   public async getDealsPaymentsSummaryHistory(
-    parameters: PoRepDealsPaymentsHistoryParameters,
-  ): Promise<PoRepDealsPaymentsHistoryEntry[]> {
-    const volumeHistory = await this.getDealsPaymentsVolumeHistory(parameters);
+    request: GetPaymentsHistoryRequest,
+  ): Promise<GetPaymentsHistoryResponse[]> {
+    const volumeHistory = await this.getDealsPaymentsVolumeHistory(request);
 
-    return volumeHistory.reduce<PoRepDealsPaymentsHistoryEntry[]>(
+    return volumeHistory.reduce<GetPaymentsHistoryResponse[]>(
       (result, { date, stablecoinVolumeUSD, volumeByToken }, index) => {
         const previousEntry = index === 0 ? undefined : result.at(index - 1);
         const previousTotalUSD = previousEntry
           ? Decimal(previousEntry.stablecoinCumulativeTotalUSD)
           : Decimal(0);
 
-        const nextEntry: PoRepDealsPaymentsHistoryEntry = {
+        const nextEntry: GetPaymentsHistoryResponse = {
           date: date,
           stablecoinVolumeUSD: stablecoinVolumeUSD
             .toDecimalPlaces(2)
@@ -929,7 +937,7 @@ export class PoRepService {
     netAmounts = 'true',
     providerId = null,
     windowSize = 'day',
-  }: PoRepDealsPaymentsHistoryParameters): Promise<
+  }: GetPaymentsHistoryRequest): Promise<
     {
       date: string;
       stablecoinVolumeUSD: PrismaRuntime.Decimal;
@@ -960,9 +968,11 @@ export class PoRepService {
     )
       .toUTC()
       .startOf(windowSize);
+
     const endDate = DateTime.utc().startOf(windowSize);
     const entriesCount =
       endDate.diff(startDate, windowSize)[`${windowSize}s`] + 1;
+
     const data = await createPoRepDealsPaymentsHistoryQuery(this.queryBuilder, {
       genesisTimestamp: getFilecoinGenesisTimestamp({
         testnet: this.isTestnet(),
@@ -993,6 +1003,7 @@ export class PoRepService {
           const tokenUSDExchangeRate = tokensUSDExchangeRates.get(
             result.token_address,
           );
+
           const tokenInfo = tokensInfo.get(result.token_address);
 
           // Should not happen but type safety
@@ -1000,19 +1011,17 @@ export class PoRepService {
             throw new Error(
               `Exchange rate or info not found for token "${result.token_address}"`,
             );
-            const tokenInfo = tokensInfo.get(result.token_address);
+          }
 
-            // Should not happen but type safety
-            if (!tokenUSDExchangeRate || !tokenInfo) {
-              throw new Error(
-                `Exchange rate or info not found for token "${result.token_address}"`,
-              );
-            }
+          const tokenExponent = Math.pow(10, tokenInfo.tokenDecimals);
+          const tokenWindowTotalUSD = Decimal(result.window_total.toString())
+            .div(tokenExponent)
+            .mul(tokenUSDExchangeRate);
 
-            const tokenExponent = Math.pow(10, tokenInfo.tokenDecimals);
-            const tokenWindowTotalUSD = Decimal(result.window_total.toString())
-              .div(tokenExponent)
-              .mul(tokenUSDExchangeRate);
+          return currentWindowVolumeUSD.add(tokenWindowTotalUSD);
+        },
+        Decimal(0),
+      );
 
       const volumeByToken = dataForWindow.reduce<TokenAmount[]>(
         (result, item) =>
@@ -1154,6 +1163,7 @@ export class PoRepService {
           this.getAverageSla(providerDealsCompliance),
         )
         .filter((sla) => sla !== null);
+
       const providersBelowTargetCount = providersSla.filter(
         (sla) => sla < slaTarget,
       ).length;
@@ -1764,8 +1774,7 @@ export class PoRepService {
   }
 
   private async getProvidersEarnings(
-    periodStart: DateTime | null,
-    periodEnd: DateTime,
+    period: StatisticsPeriodBoundaries,
   ): Promise<
     Map<
       string,
@@ -1882,14 +1891,15 @@ export class PoRepService {
     const dealsPeriods = periodDeals.map((deal) => ({
       dealId: deal.dealId,
       from:
-        periodStart !== null
-          ? DateTime.max(periodStart, deal.onboardedAt)
+        period.start !== null
+          ? DateTime.max(period.start, deal.onboardedAt)
           : deal.onboardedAt,
       to:
         deal.endedAt !== null
-          ? DateTime.min(periodEnd, deal.endedAt)
-          : periodEnd,
+          ? DateTime.min(period.end, deal.endedAt)
+          : period.end,
     }));
+
     const dealsMeasurements = await this.getDealsMeasurements(dealsPeriods);
 
     return periodDeals.map((deal, index) =>

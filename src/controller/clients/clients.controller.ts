@@ -1,4 +1,9 @@
 import { Cache, CACHE_MANAGER, CacheTTL } from '@nestjs/cache-manager';
+import { ClientsService } from 'src/service/clients/clients.service';
+import { PoRepService } from 'src/service/po-rep/po-rep.service';
+import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
+import { GetPoRepClientRequest } from 'src/service/po-rep/types.po-rep';
+
 import {
   ClassSerializerInterceptor,
   Controller,
@@ -9,6 +14,7 @@ import {
   Query,
   UseInterceptors,
 } from '@nestjs/common';
+
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -16,14 +22,12 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { ClientsService } from 'src/service/clients/clients.service';
-import { PoRepService } from 'src/service/po-rep/po-rep.service';
-import { PoRepClientParameters } from 'src/service/po-rep/types.po-rep';
+
 import {
   ControllerBase,
   StatisticsPeriodBoundaries,
 } from '../base/controller-base';
-import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
+
 import {
   ClientDetails,
   ClientsHistoryEntry,
@@ -240,16 +244,16 @@ export class ClientsController extends ControllerBase {
     description: 'Client does not exist',
   })
   public async getClient(
-    @Param() { clientAddress }: PoRepClientParameters,
+    @Param() query: GetPoRepClientRequest,
   ): Promise<ClientDetails> {
     const [client, walletStatus] = await Promise.all([
-      this.poRepService.getClient(clientAddress),
-      this.clientsService.getClientWalletStatus(clientAddress),
+      this.poRepService.getClient(query.clientAddress),
+      this.clientsService.getClientWalletStatus(query.clientAddress),
     ]);
 
     if (!client) {
       throw new NotFoundException(
-        `Client with address "${clientAddress}" does not exist`,
+        `Client with address "${query.clientAddress}" does not exist`,
       );
     }
 

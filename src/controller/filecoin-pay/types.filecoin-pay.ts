@@ -2,12 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional } from 'class-validator';
 import {
+  PaginationInfoResponse,
   PaginationInfoRequest,
-  PaginationInfoResponse,
-} from '../base/types.controller-base';
-import { ApiProperty, IntersectionType } from '@nestjs/swagger';
-import {
-  PaginationInfoResponse,
   ServiceType,
   serviceTypes,
   ServiceTypeValue,
