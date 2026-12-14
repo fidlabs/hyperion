@@ -2,6 +2,7 @@ import { ApiProperty, IntersectionType, PickType } from '@nestjs/swagger';
 import {
   PaginationMetadata,
   PaginationParameters,
+  PoRepClient,
   PoRepClientWalletStatus,
   PoRepHistoryParameters,
 } from 'src/service/po-rep/types.po-rep';
@@ -197,4 +198,19 @@ export class ClientsStatistics {
     nullable: true,
   })
   previous: ClientsPeriodStatistics | null;
+}
+
+export class ClientDetails extends PoRepClient {
+  @ApiProperty({
+    description: `Status of client Filecoin Pay account. Not set up when it has
+      no funds and no lockup rate, empty when it has no available funds, low
+      balance when available funds cover lockups for less than 30 days.`,
+    enum: ['funded', 'low_balance', 'empty', 'not_set_up'],
+  })
+  walletStatus: PoRepClientWalletStatus;
+
+  constructor(client: ClientDetails) {
+    super(client);
+    this.walletStatus = client.walletStatus;
+  }
 }

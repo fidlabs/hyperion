@@ -4,10 +4,13 @@ import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import {
   createClientsCountQuery,
   createClientsListQuery,
+  CreateClientsListQueryParameters,
 } from 'src/db/queries/clients.query';
 import { PoRepPublicClient, RECENT_NODE_CLIENT } from 'src/po-rep-indexer';
 import { dateToFilecoinBlockHeight, stringToNumber } from 'src/utils/utils';
+import { getAddress } from 'viem';
 import { filecoinCalibration } from 'viem/chains';
+import { PoRepClientWalletStatus } from '../po-rep/types.po-rep';
 import {
   ClientsServiceList,
   ClientsServiceListParameters,
@@ -28,18 +31,7 @@ export class ClientsService {
     limit = 0,
     page = 1,
   }: ClientsServiceListParameters): Promise<ClientsServiceList> {
-    const now = DateTime.utc();
-    const baseQuery = createClientsListQuery(this.queryBuilder, {
-      service: service,
-      currentEpoch: dateToFilecoinBlockHeight(now.toJSDate(), {
-        testnet: this.isTestnet(),
-      }),
-      lowBalanceEpoch: dateToFilecoinBlockHeight(
-        now.plus({ days: walletLowBalanceDays }).toJSDate(),
-        { testnet: this.isTestnet() },
-      ),
-    });
-    let resultsQuery = baseQuery
+    let resultsQuery = this.createListQuery(service)
       .orderBy('datasets_count', 'desc')
       .orderBy('client_address', 'asc');
 
@@ -74,6 +66,33 @@ export class ClientsService {
         totalCount: totalCount,
       },
     };
+  }
+
+  public async getClientWalletStatus(
+    clientAddress: string,
+  ): Promise<PoRepClientWalletStatus> {
+    const result = await this.createListQuery('all')
+      .where('cd.client', '=', getAddress(clientAddress))
+      .executeTakeFirst();
+
+    return result?.wallet_status ?? 'not_set_up';
+  }
+
+  private createListQuery(
+    service: CreateClientsListQueryParameters['service'],
+  ) {
+    const now = DateTime.utc();
+
+    return createClientsListQuery(this.queryBuilder, {
+      service: service,
+      currentEpoch: dateToFilecoinBlockHeight(now.toJSDate(), {
+        testnet: this.isTestnet(),
+      }),
+      lowBalanceEpoch: dateToFilecoinBlockHeight(
+        now.plus({ days: walletLowBalanceDays }).toJSDate(),
+        { testnet: this.isTestnet() },
+      ),
+    });
   }
 
   private isTestnet(): boolean {
