@@ -56,7 +56,7 @@ export class EconomicsController extends ControllerBase {
     return this.economicsService.getRevenueHistory(
       getAddress(token),
       service,
-      this.getStatisticsPeriods(period).current.periodStart,
+      this.getStatisticsPeriods(period).current.start,
       windowSize,
     );
   }
@@ -89,7 +89,7 @@ export class EconomicsController extends ControllerBase {
     return this.economicsService.getFeeShareHistory(
       getAddress(token),
       service,
-      this.getStatisticsPeriods(period).current.periodStart,
+      this.getStatisticsPeriods(period).current.start,
       windowSize,
     );
   }

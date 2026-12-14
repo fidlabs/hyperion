@@ -1,16 +1,17 @@
 import { Cache, CACHE_MANAGER, CacheTTL } from '@nestjs/cache-manager';
 import { ConfigService } from '@nestjs/config';
 import type { PoRepConfig } from 'src/po-rep-indexer/po-rep-indexer.types';
-import { dateToFilecoinBlockHeight, stringToNumber } from 'src/utils/utils';
+import { dateToFilecoinBlockHeight } from 'src/utils/utils';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
+import { StatisticsPeriodBoundaries } from '../base/controller-base';
+import { sql } from 'kysely';
 import { uniq } from 'lodash';
-import { InjectQueryBuilder, type QueryBuilder } from 'src/db';
+import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { PrismaService } from 'src/db/prisma.service';
+import { stringToNumber } from 'src/utils/utils';
 import { ERC20TokenInfoService } from 'src/service/erc20-token-info/erc20-token-info.service';
-import {
-  ControllerBase,
-  StatisticsPeriodBoundaries,
-} from '../base/controller-base';
+import { ControllerBase } from '../base/controller-base';
+
 import {
   PaginationInfoRequest,
   GetStorageProvidersStatisticsRequest,
@@ -34,13 +35,7 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { sql } from 'kysely';
-import { uniq } from 'lodash';
-import { InjectQueryBuilder, QueryBuilder } from 'src/db';
-import { PrismaService } from 'src/db/prisma.service';
-import { stringToNumber } from 'src/utils/utils';
-import { ERC20TokenInfoService } from 'src/service/erc20-token-info/erc20-token-info.service';
-import { ControllerBase } from '../base/controller-base';
+
 import {
   FilecoinPayPayment,
   GetFilecoinPayRailResponse,
@@ -180,7 +175,7 @@ export class FilecoinPayController extends ControllerBase {
   @CacheTTL(1000 * 60) // 1 minute
   public async getRailById(
     @Param('railId', BigIntTransform) railId: bigint,
-  ): Promise<FilecoinPayRail> {
+  ): Promise<GetFilecoinPayRailResponse> {
     const rail = await this.createRailsQuery()
       .where('r.railId', '=', railId.toString())
       .executeTakeFirst();

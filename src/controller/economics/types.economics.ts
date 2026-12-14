@@ -1,24 +1,27 @@
+import { IsEthereumAddress, IsOptional } from 'class-validator';
+
 import {
   ApiProperty,
   ApiPropertyOptional,
   IntersectionType,
   PickType,
 } from '@nestjs/swagger';
-import { IsEthereumAddress, IsOptional } from 'class-validator';
+
 import {
   DealRailState,
   PaginationMetadata,
   PaginationParameters,
   PoRepHistoryParameters,
 } from 'src/service/po-rep/types.po-rep';
+
 import {
+  GetStorageProvidersStatisticsRequest,
   ServiceType,
   ServiceTypeSplitValue,
-  StatisticsRequest,
 } from '../base/types.controller-base';
 
 export class EconomicsHistoryRequest extends IntersectionType(
-  StatisticsRequest,
+  GetStorageProvidersStatisticsRequest,
   PoRepHistoryParameters,
 ) {
   @ApiProperty({
@@ -84,7 +87,7 @@ export class EconomicsFeeShareHistoryEntry {
 }
 
 export class EconomicsRailsRequest extends IntersectionType(
-  PickType(StatisticsRequest, ['service']),
+  PickType(GetStorageProvidersStatisticsRequest, ['service']),
   PaginationParameters,
 ) {
   @ApiPropertyOptional({
