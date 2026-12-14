@@ -19,6 +19,28 @@ import {
   IsF0IdInput,
 } from 'src/utils/validators';
 
+export class TokenAmount {
+  @ApiProperty({
+    description: 'Token address',
+  })
+  address: string;
+
+  @ApiProperty({
+    description: 'Token symbol',
+  })
+  symbol: string;
+
+  @ApiProperty({
+    description: 'Token decimal places',
+  })
+  decimals: number;
+
+  @ApiProperty({
+    description: 'Amount in token base units',
+  })
+  value: string;
+}
+
 export const poRepHistoryWindowSize = ['day', 'week', 'month'] as const;
 
 function transformOptionalInt({
@@ -573,26 +595,17 @@ export class PoRepDealsValueHistoryEntry {
   stablecoinCumulativeTotalUSD: number;
 
   @ApiProperty({
-    description:
-      'Total value of deals accepted in entry window, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Total value of deals accepted in entry window, per token',
+    type: [TokenAmount],
   })
-  volumeByToken: Record<string, bigint>;
+  volumeByToken: TokenAmount[];
 
   @ApiProperty({
     description:
-      'Cumulative total value of accepted deals up to entry date, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+      'Cumulative total value of accepted deals up to entry date, per token',
+    type: [TokenAmount],
   })
-  cumulativeTotalByToken: Record<string, bigint>;
+  cumulativeTotalByToken: TokenAmount[];
 }
 
 // Deals payments history
@@ -615,26 +628,17 @@ export class PoRepDealsPaymentsHistoryEntry {
   stablecoinCumulativeTotalUSD: number;
 
   @ApiProperty({
-    description:
-      'Volume of payments in entry window, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Volume of payments in entry window, per token',
+    type: [TokenAmount],
   })
-  volumeByToken: Record<string, bigint>;
+  volumeByToken: TokenAmount[];
 
   @ApiProperty({
     description:
-      'Cumulative amount of payments up to the given window end date, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+      'Cumulative amount of payments up to the given window end date, per token',
+    type: [TokenAmount],
   })
-  cumulativeTotalByToken: Record<string, bigint>;
+  cumulativeTotalByToken: TokenAmount[];
 }
 
 export class PoRepOnboardedDataHistoryParameters extends PoRepHistoryParameters {
@@ -686,7 +690,7 @@ export interface PoRepProvidersStatistics {
   totalProvidersCount: number;
   activeProvidersCount: number;
   stablecoinEarningsUSD: number;
-  earningsByToken: Record<string, bigint>;
+  earningsByToken: TokenAmount[];
   averageSla: number | null;
 }
 
@@ -742,7 +746,7 @@ export interface PoRepProvidersEarningsAgainstSla {
   providers: {
     providerId: string;
     stablecoinEarningsUSD: number;
-    earningsByToken: Record<string, bigint>;
+    earningsByToken: TokenAmount[];
     averageSla: number | null;
   }[];
 }
@@ -790,37 +794,22 @@ export class PoRepProviderEconomicsStatistics {
   stablecoinTotalSettledUSD: number;
 
   @ApiProperty({
-    description:
-      'Total revenue earned and predicted, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Total revenue earned and predicted, per token',
+    type: [TokenAmount],
   })
-  totalRevenueByToken: Record<string, bigint>;
+  totalRevenueByToken: TokenAmount[];
 
   @ApiProperty({
-    description:
-      'Value locked in ongoing deals, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Value locked in ongoing deals, per token',
+    type: [TokenAmount],
   })
-  predictedRevenueByToken: Record<string, bigint>;
+  predictedRevenueByToken: TokenAmount[];
 
   @ApiProperty({
-    description:
-      'Total amount settled for all deals, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Total amount settled for all deals, per token',
+    type: [TokenAmount],
   })
-  totalSettledByToken: Record<string, bigint>;
+  totalSettledByToken: TokenAmount[];
 
   @ApiProperty({
     description:
@@ -1158,14 +1147,10 @@ export class PoRepClient {
 
   @ApiProperty({
     description:
-      'Amount settled on client PoRep market rails in the last 30 days, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+      'Amount settled on client PoRep market rails in the last 30 days, per token',
+    type: [TokenAmount],
   })
-  spendLast30DaysByToken: Record<string, bigint>;
+  spendLast30DaysByToken: TokenAmount[];
 
   constructor(client: PoRepClient) {
     Object.assign(this, client);
