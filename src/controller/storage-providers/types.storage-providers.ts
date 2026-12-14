@@ -58,9 +58,10 @@ export class StorageProviderEarningsAgainstSla {
   service: Exclude<ServiceType, 'all'>;
 
   @ApiProperty({
-    description: 'Net amount settled to the provider in the period, in USD',
+    description:
+      'Net amount settled to the provider in the period, in USD, summed over USD stablecoins only (USDFC, axlUSDC)',
   })
-  earningsUSD: number;
+  stablecoinEarningsUSD: number;
 
   @ApiProperty({
     description: `Average SLA of provider deals active in the period, eg.
@@ -168,9 +169,10 @@ export class StorageProvidersPeriodStatistics {
   activeProvidersCount: ServiceTypeValue;
 
   @ApiProperty({
-    description: 'Net amount settled to providers in the period, in USD',
+    description:
+      'Net amount settled to providers in the period, in USD, summed over USD stablecoins only (USDFC, axlUSDC)',
   })
-  earningsUSD: ServiceTypeValue;
+  stablecoinEarningsUSD: ServiceTypeValue;
 
   @ApiProperty({
     description: `Average SLA of deals active in the period, eg. average share

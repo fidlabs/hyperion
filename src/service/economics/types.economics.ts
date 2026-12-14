@@ -6,17 +6,20 @@ import {
 
 export type EconomicsServiceType = 'fcss' | 'fwss';
 
-export interface EconomicsServiceValue {
-  total: number | null;
+export interface EconomicsServiceAmount {
+  total: string | null;
+  fcss: string | null;
+  fwss: string | null;
+}
+
+export interface EconomicsServiceSplitValue {
   fcss: number | null;
   fwss: number | null;
 }
 
-export type EconomicsServiceSplitValue = Omit<EconomicsServiceValue, 'total'>;
-
 export interface EconomicsServiceRevenueHistoryEntry {
   date: string;
-  revenueUSD: EconomicsServiceValue;
+  revenue: EconomicsServiceAmount;
 }
 
 export interface EconomicsServiceFeeShareHistoryEntry {
@@ -26,6 +29,7 @@ export interface EconomicsServiceFeeShareHistoryEntry {
 
 export interface EconomicsServiceRailsParameters extends PaginationParameters {
   service?: EconomicsServiceType | 'all';
+  tokenAddress?: string;
 }
 
 export interface EconomicsServiceRail {
@@ -34,13 +38,20 @@ export interface EconomicsServiceRail {
   clientAddress: string;
   manifestHash: string;
   railState: DealRailState | null;
-  predictedRevenueUSD: number;
+  tokenAddress: string;
+  predictedRevenue: string;
   settlementsCount: number;
-  amountSettledUSD: number;
+  amountSettled: string;
   lastSettlementAt: Date | null;
 }
 
 export interface EconomicsServiceRails {
   data: EconomicsServiceRail[];
   pagination: PaginationMetadata;
+}
+
+export interface EconomicsServiceToken {
+  address: string;
+  symbol: string;
+  decimals: number;
 }

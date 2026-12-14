@@ -204,7 +204,7 @@ export class StorageProvidersController extends ControllerBase {
       periodEnd: periodEnd.toJSDate(),
       totalProvidersCount: this.fcssOnly(fcss.totalProvidersCount),
       activeProvidersCount: this.fcssOnly(fcss.activeProvidersCount),
-      earningsUSD: this.fcssOnly(fcss.earningsUSD),
+      stablecoinEarningsUSD: this.fcssOnly(fcss.stablecoinEarningsUSD),
       averageSla: this.fcssOnly(fcss.averageSla),
     };
   }
