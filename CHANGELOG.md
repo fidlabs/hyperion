@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.7.0](https://github.com/fidlabs/hyperion/compare/v1.6.0...v1.7.0) (2026-12-14)
+
+
+### Features
+
+* add per-token amounts next to stablecoin usd totals ([42650be](https://github.com/fidlabs/hyperion/commit/42650be58b51a4f024f76a66ae1ab63a2494e425))
+* add service to filecoin pay rails and move client details endpoint ([ff0c270](https://github.com/fidlabs/hyperion/commit/ff0c27033afe88d6cd98da0f52fc6cc0a6305403))
+* add wallet status to client details endpoint ([f78dd3c](https://github.com/fidlabs/hyperion/commit/f78dd3c6db14945c270bbde205a9e727c8acc779))
+* count missing bms slis by url finder failure attribution ([be9ec47](https://github.com/fidlabs/hyperion/commit/be9ec479b56a5dceb862c119e376849b686d75f8))
+* per-token economics and stablecoin-only usd totals ([4260c7e](https://github.com/fidlabs/hyperion/commit/4260c7e0fbea96cfe46bd44fa6989361b524d12a))
+* sync URL Finder SLI measurements to database ([2d7fe8a](https://github.com/fidlabs/hyperion/commit/2d7fe8a9ec7a8c43b1757c2d032e1e851b718ae8))
+
+
+### Bug Fixes
+
+* count failed measurements as not met retrievability ([46e434f](https://github.com/fidlabs/hyperion/commit/46e434f9ab21395c3aa657a71394c5ea09de7cce))
+* use stored measurement state in sli results ([913f3df](https://github.com/fidlabs/hyperion/commit/913f3dfef9735c75a63f8b91856c421e1475d693))
+
+
+### Refactoring
+
+* drop url finder sli sync table ([e577528](https://github.com/fidlabs/hyperion/commit/e577528a98064e2f72b4ef7293273ee1c20c42ff))
+* join po rep deals in filecoin pay rails query ([cd3ea02](https://github.com/fidlabs/hyperion/commit/cd3ea02ddf9e733c0f789f7ffac0413567540cb9))
+* return per-token amounts as token amount list with metadata ([fb2b978](https://github.com/fidlabs/hyperion/commit/fb2b9785d9a108718cef32d9730228321d35d9ad))
+
 ## [1.6.0](https://github.com/fidlabs/hyperion/compare/v1.5.0...v1.6.0) (2026-12-07)
 
 
