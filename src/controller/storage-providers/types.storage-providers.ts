@@ -1,5 +1,8 @@
 import { ApiProperty, IntersectionType, PickType } from '@nestjs/swagger';
-import { PoRepHistoryParameters } from 'src/service/po-rep/types.po-rep';
+import {
+  PoRepHistoryParameters,
+  TokenAmount,
+} from 'src/service/po-rep/types.po-rep';
 import {
   StatisticsPeriod,
   statisticsPeriods,
@@ -64,15 +67,10 @@ export class StorageProviderEarningsAgainstSla {
   stablecoinEarningsUSD: number;
 
   @ApiProperty({
-    description:
-      'Net amount settled to the provider in the period, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Net amount settled to the provider in the period, per token',
+    type: [TokenAmount],
   })
-  earningsByToken: Record<string, bigint>;
+  earningsByToken: TokenAmount[];
 
   @ApiProperty({
     description: `Average SLA of provider deals active in the period, eg.
@@ -155,33 +153,23 @@ export class StorageProvidersSlaHistory {
 
 export class StorageProvidersEarningsByToken {
   @ApiProperty({
-    description:
-      'Value for all requested services, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Value for all requested services, per token',
+    type: [TokenAmount],
   })
-  total: Record<string, bigint>;
+  total: TokenAmount[];
 
   @ApiProperty({
-    description: 'Value for FCSS, per token address, in token base units',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: {
-      '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045': '1000000000000000000',
-    },
+    description: 'Value for FCSS, per token',
+    type: [TokenAmount],
   })
-  fcss: Record<string, bigint>;
+  fcss: TokenAmount[];
 
   @ApiProperty({
     description: 'Value for FWSS, null until FWSS is implemented',
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    type: [TokenAmount],
     nullable: true,
   })
-  fwss: Record<string, bigint> | null;
+  fwss: TokenAmount[] | null;
 }
 
 export class StorageProvidersPeriodStatistics {
@@ -218,7 +206,7 @@ export class StorageProvidersPeriodStatistics {
 
   @ApiProperty({
     description:
-      'Net amount settled to providers in the period, per service and token address, in token base units',
+      'Net amount settled to providers in the period, per service and token',
   })
   earningsByToken: StorageProvidersEarningsByToken;
 

@@ -84,8 +84,12 @@ import {
   PoRepSLIComplianceHistoryParameters,
   PoRepSLIComplianceHistoryStateValues,
   PoRepSLIIndicator,
+  TokenAmount,
 } from './types.po-rep';
-import { ERC20TokenInfoService } from '../erc20-token-info/erc20-token-info.service';
+import {
+  ERC20TokenInfoService,
+  TokenDetails,
+} from '../erc20-token-info/erc20-token-info.service';
 
 interface OnboardedDeal {
   dealId: bigint;
@@ -453,22 +457,16 @@ export class PoRepService {
               .mul(exchangeRateUSD)
               .toDecimalPlaces(2)
               .toNumber(),
-          totalRevenueByToken: this.sumTokenAmounts(stats.totalRevenueByToken, {
-            [result.token_address]: BigInt(result.total_revenue.toString()),
-          }),
+          totalRevenueByToken: this.sumTokenAmounts(stats.totalRevenueByToken, [
+            this.toTokenAmount(tokenDetails, result.total_revenue),
+          ]),
           predictedRevenueByToken: this.sumTokenAmounts(
             stats.predictedRevenueByToken,
-            {
-              [result.token_address]: BigInt(
-                result.predicted_revenue.toString(),
-              ),
-            },
+            [this.toTokenAmount(tokenDetails, result.predicted_revenue)],
           ),
-          totalSettledByToken: this.sumTokenAmounts(stats.totalSettledByToken, {
-            [result.token_address]: BigInt(
-              result.total_amount_settled.toString(),
-            ),
-          }),
+          totalSettledByToken: this.sumTokenAmounts(stats.totalSettledByToken, [
+            this.toTokenAmount(tokenDetails, result.total_amount_settled),
+          ]),
           lastSettlementAt: lastSettlementAt,
         };
       },
@@ -478,9 +476,9 @@ export class PoRepService {
         stablecoinTotalRevenueUSD: 0,
         stablecoinPredictedRevenueUSD: 0,
         stablecoinTotalSettledUSD: 0,
-        totalRevenueByToken: {},
-        predictedRevenueByToken: {},
-        totalSettledByToken: {},
+        totalRevenueByToken: [],
+        predictedRevenueByToken: [],
+        totalSettledByToken: [],
         lastSettlementAt: null,
       },
     );
@@ -566,10 +564,12 @@ export class PoRepService {
         totalUSD.add(providerEarnings.stablecoinUSD),
       Decimal(0),
     );
-    const earningsByToken = [...providersEarnings.values()].reduce(
+    const earningsByToken = [...providersEarnings.values()].reduce<
+      TokenAmount[]
+    >(
       (result, providerEarnings) =>
         this.sumTokenAmounts(result, providerEarnings.byToken),
-      {},
+      [],
     );
 
     return {
@@ -613,7 +613,7 @@ export class PoRepService {
           )
             .toDecimalPlaces(2)
             .toNumber(),
-          earningsByToken: providersEarnings.get(providerId)?.byToken ?? {},
+          earningsByToken: providersEarnings.get(providerId)?.byToken ?? [],
           averageSla: this.getAverageSla(
             providersDealsCompliance[providerId] ?? [],
           ),
@@ -830,7 +830,7 @@ export class PoRepService {
     const history = volumeHistory.map((entry) => {
       return {
         date: entry.date,
-        revenue: (entry.volumeByToken[tokenAddress] ?? 0n).toString(),
+        revenue: this.getTokenAmountValue(entry.volumeByToken, tokenAddress),
       };
     });
 
@@ -853,8 +853,12 @@ export class PoRepService {
       }),
     ]);
     const history = totalHistory.map((totalEntry, index) => {
-      const total = totalEntry.volumeByToken[tokenAddress] ?? 0n;
-      const net = netHistory[index].volumeByToken[tokenAddress] ?? 0n;
+      const total = BigInt(
+        this.getTokenAmountValue(totalEntry.volumeByToken, tokenAddress),
+      );
+      const net = BigInt(
+        this.getTokenAmountValue(netHistory[index].volumeByToken, tokenAddress),
+      );
 
       return {
         date: totalEntry.date,
@@ -893,7 +897,7 @@ export class PoRepService {
             .toNumber(),
           volumeByToken: volumeByToken,
           cumulativeTotalByToken: this.sumTokenAmounts(
-            previousEntry?.cumulativeTotalByToken ?? {},
+            previousEntry?.cumulativeTotalByToken ?? [],
             volumeByToken,
           ),
         };
@@ -912,7 +916,7 @@ export class PoRepService {
     {
       date: string;
       stablecoinVolumeUSD: PrismaRuntime.Decimal;
-      volumeByToken: Record<string, bigint>;
+      volumeByToken: TokenAmount[];
     }[]
   > {
     const earliestDeal = await this.prismaService.po_rep_deal.findFirst({
@@ -991,12 +995,15 @@ export class PoRepService {
         Decimal(0),
       );
 
-      const volumeByToken = dataForWindow.reduce<Record<string, bigint>>(
+      const volumeByToken = dataForWindow.reduce<TokenAmount[]>(
         (result, item) =>
-          this.sumTokenAmounts(result, {
-            [item.token_address]: BigInt(item.window_total.toString()),
-          }),
-        {},
+          this.sumTokenAmounts(result, [
+            this.toTokenAmount(
+              tokensInfo.get(item.token_address),
+              item.window_total,
+            ),
+          ]),
+        [],
       );
 
       return {
@@ -1221,12 +1228,15 @@ export class PoRepService {
           : null,
       averageSla: this.getAverageSla(dealsCompliance),
       stablecoinSpendLast30DaysUSD: stablecoinSpendLast30DaysUSD,
-      spendLast30DaysByToken: spend.reduce<Record<string, bigint>>(
+      spendLast30DaysByToken: spend.reduce<TokenAmount[]>(
         (result, item) =>
-          this.sumTokenAmounts(result, {
-            [item.token_address]: BigInt(item.total_amount_settled.toString()),
-          }),
-        {},
+          this.sumTokenAmounts(result, [
+            this.toTokenAmount(
+              tokensDetails.get(item.token_address),
+              item.total_amount_settled,
+            ),
+          ]),
+        [],
       ),
     });
   }
@@ -1466,12 +1476,15 @@ export class PoRepService {
           Decimal(0),
         );
 
-        const volumeByToken = dataForWindow.reduce<Record<string, bigint>>(
+        const volumeByToken = dataForWindow.reduce<TokenAmount[]>(
           (result, item) =>
-            this.sumTokenAmounts(result, {
-              [item.token_address]: BigInt(item.window_total.toString()),
-            }),
-          {},
+            this.sumTokenAmounts(result, [
+              this.toTokenAmount(
+                tokensInfo.get(item.token_address),
+                item.window_total,
+              ),
+            ]),
+          [],
         );
 
         const previousEntry = index === 0 ? undefined : result.at(index - 1);
@@ -1488,7 +1501,7 @@ export class PoRepService {
             .toNumber(),
           volumeByToken: volumeByToken,
           cumulativeTotalByToken: this.sumTokenAmounts(
-            previousEntry?.cumulativeTotalByToken ?? {},
+            previousEntry?.cumulativeTotalByToken ?? [],
             volumeByToken,
           ),
         };
@@ -1725,7 +1738,7 @@ export class PoRepService {
   ): Promise<
     Map<
       string,
-      { stablecoinUSD: PrismaRuntime.Decimal; byToken: Record<string, bigint> }
+      { stablecoinUSD: PrismaRuntime.Decimal; byToken: TokenAmount[] }
     >
   > {
     const earnings = await createPoRepProvidersEarningsQuery(
@@ -1766,7 +1779,7 @@ export class PoRepService {
 
       const providerEarnings = providersEarnings.get(providerId) ?? {
         stablecoinUSD: Decimal(0),
-        byToken: {},
+        byToken: [],
       };
 
       return providersEarnings.set(providerId, {
@@ -1775,23 +1788,50 @@ export class PoRepService {
             .div(tokenExponent.toString())
             .mul(tokenExchangeRateUSD),
         ),
-        byToken: this.sumTokenAmounts(providerEarnings.byToken, {
-          [item.token_address]: BigInt(item.net_amount.toString()),
-        }),
+        byToken: this.sumTokenAmounts(providerEarnings.byToken, [
+          this.toTokenAmount(tokenDetails, item.net_amount),
+        ]),
       });
-    }, new Map<string, { stablecoinUSD: PrismaRuntime.Decimal; byToken: Record<string, bigint> }>());
+    }, new Map<string, { stablecoinUSD: PrismaRuntime.Decimal; byToken: TokenAmount[] }>());
   }
 
-  private sumTokenAmounts(
-    a: Record<string, bigint>,
-    b: Record<string, bigint>,
-  ): Record<string, bigint> {
-    return Object.entries(b).reduce(
-      (result, [tokenAddress, amount]) => ({
-        ...result,
-        [tokenAddress]: (result[tokenAddress] ?? 0n) + amount,
-      }),
-      a,
+  private toTokenAmount(
+    tokenDetails: TokenDetails,
+    value: { toString(): string },
+  ): TokenAmount {
+    return {
+      address: tokenDetails.tokenAddress,
+      symbol: tokenDetails.tokenSymbol,
+      decimals: tokenDetails.tokenDecimals,
+      value: BigInt(value.toString()).toString(),
+    };
+  }
+
+  private sumTokenAmounts(a: TokenAmount[], b: TokenAmount[]): TokenAmount[] {
+    return b.reduce((result, amount) => {
+      const hasToken = result.some((item) => item.address === amount.address);
+
+      if (!hasToken) {
+        return [...result, amount];
+      }
+
+      return result.map((item) =>
+        item.address === amount.address
+          ? {
+              ...item,
+              value: (BigInt(item.value) + BigInt(amount.value)).toString(),
+            }
+          : item,
+      );
+    }, a);
+  }
+
+  private getTokenAmountValue(
+    tokenAmounts: TokenAmount[],
+    tokenAddress: string,
+  ): string {
+    return (
+      tokenAmounts.find((item) => item.address === tokenAddress)?.value ?? '0'
     );
   }
 
