@@ -3,12 +3,13 @@ import { sql } from 'kysely';
 import { DateTime } from 'luxon';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
-import { PoRepPublicClient, RECENT_NODE_CLIENT } from 'src/po-rep-indexer';
+import { FilecoinPublicClient, RECENT_NODE_CLIENT } from 'src/filecoin-indexer';
 import { filecoinBlockHeightToDate, stringToNumber } from 'src/utils/utils';
 import { filecoinCalibration } from 'viem/chains';
 import { ERC20TokenInfoService } from '../erc20-token-info/erc20-token-info.service';
 import { PoRepService } from '../po-rep/po-rep.service';
 import { DealRailState, PoRepHistoryParameters } from '../po-rep/types.po-rep';
+
 import {
   EconomicsServiceFeeShareHistoryEntry,
   EconomicsServiceRails,
@@ -23,7 +24,7 @@ export class EconomicsService {
   constructor(
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
     @Inject(RECENT_NODE_CLIENT)
-    private readonly recentNodeClient: PoRepPublicClient,
+    private readonly recentNodeClient: FilecoinPublicClient,
     private readonly poRepService: PoRepService,
     private readonly tokenInfoService: ERC20TokenInfoService,
   ) {}
@@ -101,6 +102,7 @@ export class EconomicsService {
         'total_amount_settled',
         'last_settlement_epoch',
       ]);
+
     const baseQuery = this.queryBuilder
       .with('er', railsCTE)
       .selectFrom('er')
@@ -111,6 +113,7 @@ export class EconomicsService {
       .$if(tokenAddress !== undefined, (query) =>
         query.where('er.token_address', '=', tokenAddress as string),
       );
+
     let resultsQuery = baseQuery.orderBy('rail_id', 'desc');
 
     if (limit) {
@@ -165,6 +168,7 @@ export class EconomicsService {
       .distinct()
       .orderBy('token')
       .execute();
+
     const tokensDetails = await this.tokenInfoService.getTokensDetails(
       rails.map((rail) => rail.token),
     );
