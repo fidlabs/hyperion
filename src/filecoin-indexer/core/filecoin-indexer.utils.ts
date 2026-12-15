@@ -8,17 +8,17 @@ import {
 } from 'viem';
 import z from 'zod';
 import {
-  PO_REP_CONFIG_SCHEMA,
-  PO_REP_SUPPORTED_CHAINS,
-} from './po-rep-indexer.constants';
+  FILECOIN_INDEXER_CONFIG_SCHEMA,
+  FILECOIN_SUPPORTED_CHAINS,
+} from './filecoin-indexer.constants';
 import {
   FilecoinRpcSchema,
-  PoRepConfig,
-  PoRepPublicClient,
-} from './po-rep-indexer.types';
+  FilecoinIndexerConfig,
+  FilecoinPublicClient,
+} from './filecoin-indexer.types';
 import { RpcMetricsContext } from './rpc-metrics-context.service';
 
-type SupportedChainId = (typeof PO_REP_SUPPORTED_CHAINS)[number]['id'];
+type SupportedChainId = (typeof FILECOIN_SUPPORTED_CHAINS)[number]['id'];
 
 const rpcLogger = new Logger('RpcRequest');
 
@@ -34,12 +34,12 @@ const filecoinRpcSchema = rpcSchema<FilecoinRpcSchema>();
 function assertIsSupportedChainId(
   chainId: number,
 ): asserts chainId is SupportedChainId {
-  const isSupported = PO_REP_SUPPORTED_CHAINS.map(
+  const isSupported = FILECOIN_SUPPORTED_CHAINS.map(
     (chain) => chain.id as number,
   ).includes(chainId);
 
   if (!isSupported) {
-    throw new TypeError(`Unsupported PoRep Market chain id: "${chainId}"`);
+    throw new TypeError(`Unsupported Filecoin chain id: "${chainId}"`);
   }
 }
 
@@ -103,10 +103,13 @@ export function createClientForChainOrThrow({
   rpcUrl,
   authToken,
   rpcMetricsContext,
-}: GetClientForChainOptions): PoRepPublicClient {
+}: GetClientForChainOptions): FilecoinPublicClient {
   assertIsSupportedChainId(chainId);
 
-  const chain = extractChain({ chains: PO_REP_SUPPORTED_CHAINS, id: chainId });
+  const chain = extractChain({
+    chains: FILECOIN_SUPPORTED_CHAINS,
+    id: chainId,
+  });
   const httpTransport = http(rpcUrl ?? undefined, {
     fetchOptions:
       typeof authToken === 'string' && authToken !== ''
@@ -139,19 +142,19 @@ export function createClientForChainOrThrow({
         });
       },
     },
-  })) as unknown as PoRepPublicClient;
+  })) as unknown as FilecoinPublicClient;
 
   return client;
 }
 
-export function validatePoRepConfig(
+export function validateFilecoinIndexerConfig(
   config: Record<string, unknown>,
-): PoRepConfig {
-  const result = PO_REP_CONFIG_SCHEMA.safeParse(config);
+): FilecoinIndexerConfig {
+  const result = FILECOIN_INDEXER_CONFIG_SCHEMA.safeParse(config);
 
   if (!result.success) {
     throw new TypeError(
-      `Invalid PoRep config provided:\n\n${z.prettifyError(result.error)}`,
+      `Invalid Filecoin indexer config provided:\n\n${z.prettifyError(result.error)}`,
     );
   }
 

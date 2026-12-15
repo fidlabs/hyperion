@@ -10,6 +10,7 @@ import { DB } from 'src/db/auto-generated/types';
 import { filecoinBlockNumberToTimestamp } from 'src/db/queries/helpers/filecoin-block-number-to-timestamp.helper';
 import { truncateToWindowSize } from 'src/db/queries/po-rep-onboarded-data-history.query';
 import { PoRepHistoryParameters } from 'src/service/po-rep/types.po-rep';
+import { dateToFilecoinBlockHeight } from 'src/utils/utils';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
 import { StatisticsPeriodBoundaries } from '../base/controller-base';
 import { ExpressionBuilder, sql } from 'kysely';
@@ -19,6 +20,7 @@ import { PrismaService } from 'src/db/prisma.service';
 import { stringToNumber } from 'src/utils/utils';
 import { ERC20TokenInfoService } from 'src/service/erc20-token-info/erc20-token-info.service';
 import { ControllerBase } from '../base/controller-base';
+import type { FilecoinIndexerConfig } from 'src/filecoin-indexer';
 
 import {
   PaginationInfoRequest,
@@ -81,7 +83,7 @@ export class FilecoinPayController extends ControllerBase {
     private readonly tokenInfoService: ERC20TokenInfoService,
     private readonly poRepService: PoRepService,
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
-    private readonly configService: ConfigService<PoRepConfig, true>,
+    private readonly configService: ConfigService<FilecoinIndexerConfig, true>,
   ) {
     super();
   }
@@ -107,6 +109,7 @@ export class FilecoinPayController extends ControllerBase {
     const { take, skip } = this.validateQueryPagination(
       this.validatePaginationInfo(query),
     );
+
     const railsQuery = this.createRailsQuery(query.service);
     const [rails, countResult] = await Promise.all([
       railsQuery
@@ -118,6 +121,7 @@ export class FilecoinPayController extends ControllerBase {
         .select((eb) => eb.fn.countAll<string>().as('count'))
         .executeTakeFirstOrThrow(),
     ]);
+
     const totalCount = stringToNumber(countResult.count) ?? 0;
 
     const uniqueTokens = uniq(rails.map((rail) => rail.token));

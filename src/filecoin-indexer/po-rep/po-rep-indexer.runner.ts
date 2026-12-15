@@ -1,7 +1,14 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { DealManifestService } from './deal-manifest.service';
 import { type InsertObject, type Updateable, type UpdateResult } from 'kysely';
 import { chunk, groupBy, last, uniqBy } from 'lodash';
 import { type DB, type TransactionContext } from 'src/db';
 import { PoRepDealState, PoRepDealType } from 'src/db/auto-generated/enums';
+import PoRepMarketABI from './abis/po-rep-market.abi';
+import SPRegistryABI from './abis/sp-registry.abi';
+import { UnknownDealTypeError } from './po-rep.errors';
+import { AbstractFilecoinIndexerRunner } from '../core/abstract-filecoin-indexer.runner';
+
 import {
   type AbiEvent,
   type Address,
@@ -11,15 +18,14 @@ import {
   type ReadContractReturnType,
   zeroAddress,
 } from 'viem';
-import PoRepMarketABI from '../abis/po-rep-market.abi';
-import SPRegistryABI from '../abis/sp-registry.abi';
-import { PO_REP_ORIGIN_BLOCK } from '../po-rep-indexer.constants';
-import { UnknownDealTypeError } from '../po-rep-indexer.errors';
+
 import {
   DealManifestResult,
   DealManifestSuccessResult,
-} from '../po-rep-indexer.types';
-import { AbstractPoRepIndexerRunner } from './abstract-po-rep-indexer.runner';
+} from './deal-manifest.types';
+
+// Block in which PoRep v2 contracts were deployed
+const PO_REP_ORIGIN_BLOCK = 6337724n;
 
 const EPOCHS_IN_DAY = 2880n;
 
@@ -56,12 +62,14 @@ type OfferView = ReadContractReturnType<
   'getOfferView',
   [bigint]
 >;
+
 type Deal = ReadContractReturnType<typeof PoRepMarketABI, 'getDeal', [bigint]>;
 type DealTerms = ReadContractReturnType<
   typeof PoRepMarketABI,
   'getDealTerms',
   [bigint]
 >;
+
 type DealPayment = ReadContractReturnType<
   typeof PoRepMarketABI,
   'getDealPayment',
@@ -75,6 +83,7 @@ type SPRegistryLog = GetLogsReturnType<
   bigint,
   bigint
 >[number];
+
 type PoRepMarketLog = GetLogsReturnType<
   undefined,
   typeof poRepMarketEvents,
@@ -82,6 +91,7 @@ type PoRepMarketLog = GetLogsReturnType<
   bigint,
   bigint
 >[number];
+
 type Log = SPRegistryLog | PoRepMarketLog;
 type Logs = Log[];
 
@@ -171,10 +181,14 @@ function assertRowUpdated(result: UpdateResult, message: string) {
   }
 }
 
-export class PoRepProvidersAndDealsIndexerRunner extends AbstractPoRepIndexerRunner<
+@Injectable()
+export class PoRepProvidersAndDealsIndexerRunner extends AbstractFilecoinIndexerRunner<
   EventType,
   Changes
 > {
+  @Inject(DealManifestService)
+  private readonly dealManifestService!: DealManifestService;
+
   public getName(): string {
     return PoRepProvidersAndDealsIndexerRunner.name;
   }
