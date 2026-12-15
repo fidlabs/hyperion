@@ -42,8 +42,6 @@ export abstract class AbstractFilecoinIndexerRunner<
   protected logger: Logger;
   private isRunning: boolean = false;
 
-  // Return block height from which indexing should start initially and
-
   constructor(
     protected readonly configService: ConfigService<
       FilecoinIndexerConfig,

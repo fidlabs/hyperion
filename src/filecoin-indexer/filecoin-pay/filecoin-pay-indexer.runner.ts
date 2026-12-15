@@ -2,6 +2,10 @@ import { type InsertObject, type Updateable } from 'kysely';
 import { chunk, groupBy, last, uniq } from 'lodash';
 import { type DB, type TransactionContext } from 'src/db';
 import { createFilecoinPayAccountsLockupsQuery } from 'src/db/queries/filecoin-pay-accounts-lockups.query';
+import FilecoinPayV1ABI from './abis/filecoin-pay-v1-abi';
+import { AbstractFilecoinIndexerRunner } from '../core/abstract-filecoin-indexer.runner';
+import { Injectable } from '@nestjs/common';
+
 import {
   type AbiEvent,
   type Address,
@@ -9,8 +13,6 @@ import {
   type GetLogsReturnType,
   isAddressEqual,
 } from 'viem';
-import FilecoinPayV1ABI from './abis/filecoin-pay-v1-abi';
-import { AbstractFilecoinIndexerRunner } from '../core/abstract-filecoin-indexer.runner';
 
 // Block in which FilecoinPayV1 contract was deployed
 const FILECOIN_PAY_ORIGIN_BLOCK = 5421337n;
@@ -28,6 +30,7 @@ type Log = GetLogsReturnType<
   bigint,
   bigint
 >[number];
+
 type Logs = Log[];
 type RailLog = Extract<Log, { args: { railId: bigint } }>;
 
@@ -65,6 +68,7 @@ function isRailLog(log: Log): log is RailLog {
   return 'railId' in log.args;
 }
 
+@Injectable()
 export class FilecoinPayIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> {
   public getName(): string {
     return FilecoinPayIndexerRunner.name;

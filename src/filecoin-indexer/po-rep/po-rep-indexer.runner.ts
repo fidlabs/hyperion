@@ -1,9 +1,14 @@
-import { Inject } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DealManifestService } from './deal-manifest.service';
 import { type InsertObject, type Updateable, type UpdateResult } from 'kysely';
 import { chunk, groupBy, last, uniqBy } from 'lodash';
 import { type DB, type TransactionContext } from 'src/db';
 import { PoRepDealState, PoRepDealType } from 'src/db/auto-generated/enums';
+import PoRepMarketABI from './abis/po-rep-market.abi';
+import SPRegistryABI from './abis/sp-registry.abi';
+import { UnknownDealTypeError } from './po-rep.errors';
+import { AbstractFilecoinIndexerRunner } from '../core/abstract-filecoin-indexer.runner';
+
 import {
   type AbiEvent,
   type Address,
@@ -13,14 +18,11 @@ import {
   type ReadContractReturnType,
   zeroAddress,
 } from 'viem';
-import PoRepMarketABI from './abis/po-rep-market.abi';
-import SPRegistryABI from './abis/sp-registry.abi';
-import { UnknownDealTypeError } from './po-rep.errors';
+
 import {
   DealManifestResult,
   DealManifestSuccessResult,
 } from './deal-manifest.types';
-import { AbstractFilecoinIndexerRunner } from '../core/abstract-filecoin-indexer.runner';
 
 // Block in which PoRep v2 contracts were deployed
 const PO_REP_ORIGIN_BLOCK = 6337724n;
@@ -60,12 +62,14 @@ type OfferView = ReadContractReturnType<
   'getOfferView',
   [bigint]
 >;
+
 type Deal = ReadContractReturnType<typeof PoRepMarketABI, 'getDeal', [bigint]>;
 type DealTerms = ReadContractReturnType<
   typeof PoRepMarketABI,
   'getDealTerms',
   [bigint]
 >;
+
 type DealPayment = ReadContractReturnType<
   typeof PoRepMarketABI,
   'getDealPayment',
@@ -79,6 +83,7 @@ type SPRegistryLog = GetLogsReturnType<
   bigint,
   bigint
 >[number];
+
 type PoRepMarketLog = GetLogsReturnType<
   undefined,
   typeof poRepMarketEvents,
@@ -86,6 +91,7 @@ type PoRepMarketLog = GetLogsReturnType<
   bigint,
   bigint
 >[number];
+
 type Log = SPRegistryLog | PoRepMarketLog;
 type Logs = Log[];
 
@@ -175,6 +181,7 @@ function assertRowUpdated(result: UpdateResult, message: string) {
   }
 }
 
+@Injectable()
 export class PoRepProvidersAndDealsIndexerRunner extends AbstractFilecoinIndexerRunner<
   EventType,
   Changes
