@@ -758,6 +758,7 @@ export interface PoRepProvidersEarningsAgainstSla {
     stablecoinEarningsUSD: number;
     earningsByToken: TokenAmount[];
     averageSla: number | null;
+    onboardedDatasetsCount: number;
   }[];
 }
 

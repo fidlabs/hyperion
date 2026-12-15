@@ -609,11 +609,18 @@ export class PoRepService {
   public async getProvidersEarningsAgainstSla(
     period: StatisticsPeriodBoundaries,
   ): Promise<PoRepProvidersEarningsAgainstSla> {
-    const [providersEarnings, dealsCompliance] = await Promise.all([
+    const [providersEarnings, dealsCompliance, providers] = await Promise.all([
       this.getProvidersEarnings(period),
       this.getPeriodDealsCompliance(period),
+      createPoRepProvidersQuery(this.queryBuilder).execute(),
     ]);
 
+    const providersDatasetsCounts = new Map(
+      providers.map((provider) => [
+        provider.provider_id,
+        stringToNumber(provider.onboarded_datasets_count) ?? 0,
+      ]),
+    );
     const providersDealsCompliance = groupBy(
       dealsCompliance,
       (item) => item.deal.providerId,
@@ -637,6 +644,7 @@ export class PoRepService {
           averageSla: this.getAverageSla(
             providersDealsCompliance[providerId] ?? [],
           ),
+          onboardedDatasetsCount: providersDatasetsCounts.get(providerId) ?? 0,
         };
       }),
     };

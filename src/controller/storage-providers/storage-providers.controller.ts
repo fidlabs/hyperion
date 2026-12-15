@@ -6,6 +6,7 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
+import { orderBy } from 'lodash';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
 import {
   ControllerBase,
@@ -17,6 +18,9 @@ import {
   StorageProvidersEarningsAgainstSlaRequest,
   GetStorageProvidersHistoryResponse,
   GetStorageProvidersHistoryRequest,
+  StorageProviderEarningsAgainstSla,
+  GetStorageProvidersLeaderboardResponse,
+  GetStorageProvidersLeaderboardRequest,
   StorageProvidersPeriodStatistics,
   GetStorageProvidersSlaHistoryResponse,
   GetStorageProvidersStatisticsResponse,
@@ -186,6 +190,54 @@ export class StorageProvidersController extends ControllerBase {
           service: 'fcss',
         };
       }),
+    };
+  }
+
+  @Get('/leaderboard')
+  @ApiOperation({
+    summary:
+      'Get storage providers ranked by earnings, average SLA or onboarded datasets in the last 30 days',
+  })
+  @ApiOkResponse({
+    type: GetStorageProvidersLeaderboardResponse,
+  })
+  @ApiBadRequestResponse({
+    description: 'Query parameters validation error',
+  })
+  @ApiNotImplementedResponse({
+    description: 'Leaderboard for FWSS is not implemented yet',
+  })
+  public async getLeaderboard(
+    @Query()
+    {
+      service = 'all',
+      sortBy = 'earnings',
+      limit,
+    }: GetStorageProvidersLeaderboardRequest,
+  ): Promise<GetStorageProvidersLeaderboardResponse> {
+    const { providers, ...rest } = await this.getEarningsAgainstSla({
+      service,
+    });
+    const sortValues: Record<
+      GetStorageProvidersLeaderboardResponse['sortBy'],
+      (provider: StorageProviderEarningsAgainstSla) => number
+    > = {
+      earnings: (provider) => provider.stablecoinEarningsUSD,
+      sla: (provider) => provider.averageSla ?? -1,
+      datasets: (provider) => provider.onboardedDatasetsCount,
+    };
+    const rankedProviders = orderBy(
+      providers,
+      [sortValues[sortBy], sortValues.earnings, 'providerId'],
+      ['desc', 'desc', 'asc'],
+    );
+
+    return {
+      ...rest,
+      sortBy: sortBy,
+      providers: rankedProviders
+        .slice(0, limit)
+        .map((provider, index) => ({ ...provider, rank: index + 1 })),
     };
   }
 
