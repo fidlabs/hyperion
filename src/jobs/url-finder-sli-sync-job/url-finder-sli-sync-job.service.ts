@@ -14,7 +14,7 @@ import { chunk, sortBy } from 'lodash';
 import { DateTime } from 'luxon';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { createPoRepOnboardedDealsQuery } from 'src/db/queries/po-rep-onboarded-deals.query';
-import { PoRepPublicClient, RECENT_NODE_CLIENT } from 'src/po-rep-indexer';
+import { FilecoinPublicClient, RECENT_NODE_CLIENT } from 'src/filecoin-indexer';
 import { UrlFinderDealMeasurement } from 'src/service/url-finder/types.url-finder';
 import { UrlFinderService } from 'src/service/url-finder/url-finder.service';
 import { filecoinBlockHeightToDate, stringToNumber } from 'src/utils/utils';
@@ -42,7 +42,7 @@ export class UrlFinderSliSyncJobService
   constructor(
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
     @Inject(RECENT_NODE_CLIENT)
-    private readonly recentNodeClient: PoRepPublicClient,
+    private readonly recentNodeClient: FilecoinPublicClient,
     private readonly urlFinderService: UrlFinderService,
   ) {
     super();
@@ -63,7 +63,7 @@ export class UrlFinderSliSyncJobService
     void this.runUrlFinderSliSyncJob();
   }
 
-  @Cron('0 21 * * *', { timeZone: 'UTC' })
+  @Cron('0 21 * * *', { timeZone: 'UTC' }) // everyday at 21:00 UTC
   public async runUrlFinderSliSyncJob() {
     if (!this.jobInProgress) {
       this.jobInProgress = true;
