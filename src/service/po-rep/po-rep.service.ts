@@ -35,10 +35,10 @@ import {
 } from 'src/db/queries/po-rep-providers-statistics.query';
 
 import {
-  PoRepConfig,
-  PoRepPublicClient,
+  FilecoinIndexerConfig,
+  FilecoinPublicClient,
   RECENT_NODE_CLIENT,
-} from 'src/po-rep-indexer';
+} from 'src/filecoin-indexer';
 
 import {
   arrayAverage,
@@ -147,9 +147,9 @@ export class PoRepService {
     private readonly tokenInfoService: ERC20TokenInfoService,
     private readonly priceOracle: PoRepPriceOracleService,
     @Inject(RECENT_NODE_CLIENT)
-    private readonly recentNodeClient: PoRepPublicClient,
+    private readonly recentNodeClient: FilecoinPublicClient,
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
-    private readonly configService: ConfigService<PoRepConfig, true>,
+    private readonly configService: ConfigService<FilecoinIndexerConfig, true>,
   ) {}
 
   public async getDeals({
