@@ -1,9 +1,15 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
+import { PoRepHistoryParameters } from 'src/service/po-rep/types.po-rep';
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional } from 'class-validator';
 import {
   PaginationInfoResponse,
   PaginationInfoRequest,
+  GetStorageProvidersStatisticsRequest,
   ServiceType,
   serviceTypes,
   ServiceTypeValue,
@@ -243,4 +249,22 @@ export class GetTransactionsCountResponse {
     nullable: true,
   })
   previous: TransactionsCountStatistics | null;
+}
+
+export class GetTransactionsHistoryRequest extends IntersectionType(
+  GetStorageProvidersStatisticsRequest,
+  PoRepHistoryParameters,
+) {}
+
+export class GetTransactionsHistoryResponse {
+  @ApiProperty({
+    description: 'Window start ISO date (UTC)',
+  })
+  date: string;
+
+  @ApiProperty({
+    description: `Number of Filecoin Pay payment events (settlements and
+      one-time payments) in the window, for each service`,
+  })
+  transactionsCount: ServiceTypeValue;
 }

@@ -1,10 +1,18 @@
 import { Cache, CACHE_MANAGER, CacheTTL } from '@nestjs/cache-manager';
 import { ConfigService } from '@nestjs/config';
 import type { PoRepConfig } from 'src/po-rep-indexer/po-rep-indexer.types';
-import { dateToFilecoinBlockHeight } from 'src/utils/utils';
+import {
+  dateToFilecoinBlockHeight,
+  getFilecoinGenesisTimestamp,
+} from 'src/utils/utils';
+import { DateTime } from 'luxon';
+import { DB } from 'src/db/auto-generated/types';
+import { filecoinBlockNumberToTimestamp } from 'src/db/queries/helpers/filecoin-block-number-to-timestamp.helper';
+import { truncateToWindowSize } from 'src/db/queries/po-rep-onboarded-data-history.query';
+import { PoRepHistoryParameters } from 'src/service/po-rep/types.po-rep';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
 import { StatisticsPeriodBoundaries } from '../base/controller-base';
-import { sql } from 'kysely';
+import { ExpressionBuilder, sql } from 'kysely';
 import { uniq } from 'lodash';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { PrismaService } from 'src/db/prisma.service';
@@ -44,8 +52,15 @@ import {
   GetFilecoinPayRailsResponse,
   RailService,
   GetTransactionsCountResponse,
+  GetTransactionsHistoryRequest,
+  GetTransactionsHistoryResponse,
   TransactionsCountStatistics,
 } from './types.filecoin-pay';
+
+type PaymentExpressionBuilder = ExpressionBuilder<
+  DB & { p: DB['filecoin_pay_payment'] },
+  'p'
+>;
 
 class BigIntTransform implements PipeTransform<string, bigint> {
   transform(value: string): bigint {
@@ -339,18 +354,70 @@ export class FilecoinPayController extends ControllerBase {
     return query.where('p.createdAtBlock', '>=', startBlock.toString());
   }
 
+  private __isFcssPayment(eb: PaymentExpressionBuilder) {
+    return eb.exists(
+      eb
+        .selectFrom('po_rep_deal as d')
+        .select('d.railId')
+        .whereRef('d.railId', '=', 'p.railId'),
+    );
+  }
+
+  private __isFwssPayment(eb: PaymentExpressionBuilder) {
+    const operator = this.configService
+      .get('FWSS_PROXY_CONTRACT_ADDRESS', { infer: true })
+      .toLowerCase();
+
+    return eb.exists(
+      eb
+        .selectFrom('filecoin_pay_rail as r')
+        .select('r.railId')
+        .whereRef('r.railId', '=', 'p.railId')
+        .where((reb) =>
+          reb(reb.fn<string>('lower', ['r.operator']), '=', operator),
+        ),
+    );
+  }
+
+  private async _getTransactionsCountByWindow(
+    service: Exclude<ServiceType, 'all'>,
+    period: StatisticsPeriodBoundaries,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<Map<string, number>> {
+    const genesisTimestamp = getFilecoinGenesisTimestamp({
+      testnet: this.poRepService.isTestnet(),
+    });
+    const results = await this.__getTransactionsCountQuery(period)
+      .select((eb) =>
+        truncateToWindowSize(
+          filecoinBlockNumberToTimestamp({
+            blockNumber: eb.ref('p.createdAtBlock'),
+            genesisTimestamp: genesisTimestamp,
+          }),
+          windowSize,
+        ).as('window_start'),
+      )
+      .where((eb) =>
+        service === 'fcss'
+          ? this.__isFcssPayment(eb)
+          : this.__isFwssPayment(eb),
+      )
+      .groupBy('window_start')
+      .execute();
+
+    return new Map(
+      results.map((result) => [
+        DateTime.fromJSDate(result.window_start, { zone: 'UTC' }).toISODate(),
+        stringToNumber(result.count.toString()),
+      ]),
+    );
+  }
+
   private async _getFcssTransactionsCount(
     period: StatisticsPeriodBoundaries,
   ): Promise<number> {
     const { count } = await this.__getTransactionsCountQuery(period)
-      .where((eb) =>
-        eb.exists(
-          eb
-            .selectFrom('po_rep_deal as d')
-            .select('d.railId')
-            .whereRef('d.railId', '=', 'p.railId'),
-        ),
-      )
+      .where((eb) => this.__isFcssPayment(eb))
       .executeTakeFirstOrThrow();
 
     return stringToNumber(count.toString());
@@ -359,13 +426,8 @@ export class FilecoinPayController extends ControllerBase {
   private async _getFwssTransactionsCount(
     period: StatisticsPeriodBoundaries,
   ): Promise<number> {
-    const operator = this.configService
-      .get('FWSS_PROXY_CONTRACT_ADDRESS', { infer: true })
-      .toLowerCase();
-
     const { count } = await this.__getTransactionsCountQuery(period)
-      .innerJoin('filecoin_pay_rail as r', 'r.railId', 'p.railId')
-      .where((eb) => eb.fn<string>('lower', ['r.operator']), '=', operator)
+      .where((eb) => this.__isFwssPayment(eb))
       .executeTakeFirstOrThrow();
 
     return stringToNumber(count.toString());
@@ -387,6 +449,77 @@ export class FilecoinPayController extends ControllerBase {
       fwss: fwss,
       total: (fcss ?? 0) + (fwss ?? 0),
     };
+  }
+
+  @Get('/transactions/history')
+  @ApiOperation({
+    summary:
+      'Get history of Filecoin Pay payment events for each service, starting from the period start',
+  })
+  @ApiOkResponse({
+    type: [GetTransactionsHistoryResponse],
+  })
+  @ApiBadRequestResponse({
+    description: 'Query parameters validation error',
+  })
+  @CacheTTL(1000 * 60 * 5)
+  public async getTransactionsHistory(
+    @Query()
+    {
+      period = '30d',
+      service = 'all',
+      windowSize = 'day',
+    }: GetTransactionsHistoryRequest,
+  ): Promise<GetTransactionsHistoryResponse[]> {
+    const end = DateTime.utc();
+    const start =
+      this.getStatisticsPeriods(period).current.start?.startOf(windowSize) ??
+      null;
+    const windowsPeriod = { start: start, end: end };
+
+    const [fcss, fwss] = await Promise.all([
+      service === 'fwss'
+        ? null
+        : this._getTransactionsCountByWindow('fcss', windowsPeriod, windowSize),
+      service === 'fcss'
+        ? null
+        : this._getTransactionsCountByWindow('fwss', windowsPeriod, windowSize),
+    ]);
+
+    const firstWindow =
+      start ??
+      DateTime.min(
+        ...[...(fcss?.keys() ?? []), ...(fwss?.keys() ?? [])].map((date) =>
+          DateTime.fromISO(date, { zone: 'UTC' }),
+        ),
+      );
+
+    if (!firstWindow) {
+      return [];
+    }
+
+    const history: GetTransactionsHistoryResponse[] = [];
+
+    for (
+      let window = firstWindow;
+      window <= end;
+      window = window.plus({ [windowSize]: 1 })
+    ) {
+      const date = window.toISODate();
+      const fcssCount = fcss ? (fcss.get(date) ?? 0) : null;
+      const fwssCount = fwss ? (fwss.get(date) ?? 0) : null;
+
+      history.push({
+        date: date,
+        transactionsCount: {
+          fcss: fcssCount,
+          fwss: fwssCount,
+          total: (fcssCount ?? 0) + (fwssCount ?? 0),
+        },
+      });
+    }
+
+    return history;
   }
 
   @Get('/transactions/count')

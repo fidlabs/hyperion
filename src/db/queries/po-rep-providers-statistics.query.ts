@@ -22,12 +22,13 @@ const endedDealStates = [
   PoRepDealState.EARLY_TERMINATED,
 ];
 
-function createPoRepDealActivityQuery(qb: QueryBuilder) {
+export function createPoRepDealActivityQuery(qb: QueryBuilder) {
   return qb
     .selectFrom('po_rep_deal as d')
     .leftJoin('po_rep_deal_state_change as sc', 'sc.deal_id', 'd.dealId')
     .select((eb) => [
       'd.providerId as provider_id',
+      'd.client as client',
       eb.fn
         .min('sc.changed_at_block')
         .filterWhere('sc.state', '=', PoRepDealState.ACTIVE)

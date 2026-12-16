@@ -16,6 +16,8 @@ import {
   EconomicsRailsRequest,
   EconomicsRevenueHistoryEntry,
   EconomicsToken,
+  GetVolumeHistoryRequest,
+  GetVolumeHistoryResponse,
 } from './types.economics';
 
 @Controller('economics')
@@ -55,6 +57,37 @@ export class EconomicsController extends ControllerBase {
 
     return this.economicsService.getRevenueHistory(
       getAddress(token),
+      service,
+      this.getStatisticsPeriods(period).current.start,
+      windowSize,
+    );
+  }
+
+  @Get('/volume-history')
+  @ApiOperation({
+    summary:
+      'Get history of USD stablecoin volume settled on Filecoin Pay rails, starting from the period start',
+  })
+  @ApiOkResponse({
+    type: [GetVolumeHistoryResponse],
+  })
+  @ApiBadRequestResponse({
+    description: 'Query parameters validation error',
+  })
+  @ApiNotImplementedResponse({
+    description: 'History for FWSS is not implemented yet',
+  })
+  public async getVolumeHistory(
+    @Query()
+    {
+      period = '30d',
+      service = 'all',
+      windowSize = 'month',
+    }: GetVolumeHistoryRequest,
+  ): Promise<GetVolumeHistoryResponse[]> {
+    this.validateServiceImplemented(service);
+
+    return this.economicsService.getVolumeHistory(
       service,
       this.getStatisticsPeriods(period).current.start,
       windowSize,

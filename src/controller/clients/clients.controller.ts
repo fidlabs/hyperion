@@ -116,7 +116,7 @@ export class ClientsController extends ControllerBase {
   @Get('/history')
   @ApiOperation({
     summary:
-      'Get history of new and total clients and average datasets per client, starting from the period start',
+      'Get history of new, total and active clients and datasets, starting from the period start',
   })
   @ApiOkResponse({
     type: [ClientsHistoryEntry],
@@ -147,6 +147,9 @@ export class ClientsController extends ControllerBase {
         date: entry.date,
         newClientsCount: this.fcssOnly(entry.newClientsCount),
         totalClientsCount: this.fcssOnly(entry.totalClientsCount),
+        activeClientsCount: this.fcssOnly(entry.activeClientsCount),
+        newDatasetsCount: this.fcssOnly(entry.newDatasetsCount),
+        totalDatasetsCount: this.fcssOnly(entry.totalDatasetsCount),
         averageDatasetsPerClient: this.fcssOnly(entry.averageDatasetsPerClient),
       };
     });

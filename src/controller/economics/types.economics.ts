@@ -4,6 +4,7 @@ import {
   ApiProperty,
   ApiPropertyOptional,
   IntersectionType,
+  OmitType,
   PickType,
 } from '@nestjs/swagger';
 
@@ -18,6 +19,7 @@ import {
   GetStorageProvidersStatisticsRequest,
   ServiceType,
   ServiceTypeSplitValue,
+  ServiceTypeValue,
 } from '../base/types.controller-base';
 
 export class EconomicsHistoryRequest extends IntersectionType(
@@ -69,6 +71,24 @@ export class EconomicsRevenueHistoryEntry {
       One-time payments are not included.`,
   })
   revenue: EconomicsServiceAmount;
+}
+
+export class GetVolumeHistoryRequest extends OmitType(EconomicsHistoryRequest, [
+  'token',
+]) {}
+
+export class GetVolumeHistoryResponse {
+  @ApiProperty({
+    description: 'Window start ISO date (UTC)',
+  })
+  date: string;
+
+  @ApiProperty({
+    description: `Total amount settled on Filecoin Pay rails of deals in the
+      window, in USD, before fees, summed over USD stablecoins only (USDFC,
+      axlUSDC). One-time payments are not included.`,
+  })
+  stablecoinVolumeUSD: ServiceTypeValue;
 }
 
 export class EconomicsFeeShareHistoryEntry {

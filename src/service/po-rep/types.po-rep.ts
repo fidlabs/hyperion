@@ -707,6 +707,9 @@ export interface PoRepClientsHistoryEntry {
   date: string;
   newClientsCount: number;
   totalClientsCount: number;
+  activeClientsCount: number;
+  newDatasetsCount: number;
+  totalDatasetsCount: number;
   averageDatasetsPerClient: number | null;
 }
 
@@ -733,6 +736,11 @@ export interface PoRepClientsRevenueConcentrationHistoryEntry {
 export interface PoRepRevenueHistoryEntry {
   date: string;
   revenue: string;
+}
+
+export interface PoRepStablecoinVolumeHistoryEntry {
+  date: string;
+  stablecoinVolumeUSD: number;
 }
 
 export interface PoRepFeeShareHistoryEntry {

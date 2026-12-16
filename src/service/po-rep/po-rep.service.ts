@@ -72,6 +72,7 @@ import {
   GetProviderComplianceStatisticsResponse,
   GetProviderEconomicsStatisticsResponse,
   PoRepProvidersEarningsAgainstSla,
+  PoRepStablecoinVolumeHistoryEntry,
   PoRepProvidersHistoryEntry,
   PoRepProvidersStatistics,
   PoRepProviderStatus,
@@ -696,6 +697,13 @@ export class PoRepService {
         }).toISODate(),
         newClientsCount: stringToNumber(result.new_clients_count.toString()),
         totalClientsCount: totalClientsCount,
+        activeClientsCount: stringToNumber(
+          result.active_clients_count.toString(),
+        ),
+        newDatasetsCount: stringToNumber(result.new_datasets_count.toString()),
+        totalDatasetsCount: stringToNumber(
+          result.total_datasets_count.toString(),
+        ),
         averageDatasetsPerClient: safeDiv(
           stringToNumber(result.total_datasets_count.toString()),
           totalClientsCount,
@@ -856,6 +864,27 @@ export class PoRepService {
       return {
         date: entry.date,
         revenue: this.getTokenAmountValue(entry.volumeByToken, tokenAddress),
+      };
+    });
+
+    return this.filterHistoryFromPeriodStart(history, periodStart, windowSize);
+  }
+
+  public async getStablecoinVolumeHistory(
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<PoRepStablecoinVolumeHistoryEntry[]> {
+    const volumeHistory = await this.getDealsPaymentsVolumeHistory({
+      netAmounts: 'false',
+      windowSize: windowSize,
+    });
+
+    const history = volumeHistory.map((entry) => {
+      return {
+        date: entry.date,
+        stablecoinVolumeUSD: entry.stablecoinVolumeUSD
+          .toDecimalPlaces(2)
+          .toNumber(),
       };
     });
 
