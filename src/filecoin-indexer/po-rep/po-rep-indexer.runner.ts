@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 import { DealManifestService } from './deal-manifest.service';
 import { type InsertObject, type Updateable, type UpdateResult } from 'kysely';
 import { chunk, groupBy, last, uniqBy } from 'lodash';
@@ -181,7 +181,6 @@ function assertRowUpdated(result: UpdateResult, message: string) {
   }
 }
 
-@Injectable()
 export class PoRepProvidersAndDealsIndexerRunner extends AbstractFilecoinIndexerRunner<
   EventType,
   Changes
