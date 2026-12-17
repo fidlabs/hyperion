@@ -6,7 +6,7 @@ import {
   createClientsListQuery,
   CreateClientsListQueryParameters,
 } from 'src/db/queries/clients.query';
-import { PoRepPublicClient, RECENT_NODE_CLIENT } from 'src/po-rep-indexer';
+import { FilecoinPublicClient, RECENT_NODE_CLIENT } from 'src/filecoin-indexer';
 import { dateToFilecoinBlockHeight, stringToNumber } from 'src/utils/utils';
 import { getAddress } from 'viem';
 import { filecoinCalibration } from 'viem/chains';
@@ -22,7 +22,7 @@ const walletLowBalanceDays = 30;
 export class ClientsService {
   constructor(
     @Inject(RECENT_NODE_CLIENT)
-    private readonly recentNodeClient: PoRepPublicClient,
+    private readonly recentNodeClient: FilecoinPublicClient,
     @InjectQueryBuilder() private readonly queryBuilder: QueryBuilder,
   ) {}
 

@@ -14,18 +14,17 @@ import {
 } from 'src/db';
 import { compareNullableNumber, maxBigInt } from 'src/utils/utils';
 import { AbiEvent, Address, GetLogsReturnType, Log, TimeoutError } from 'viem';
-import { DealManifestService } from '../deal-manifest.service';
 import {
   ARCHIVE_NODE_CLIENT,
   RECENT_NODE_CLIENT,
-} from '../po-rep-indexer.constants';
+} from './filecoin-indexer.constants';
 import {
   IndexerBatchMetrics,
   IndexerBatchResultContext,
-  PoRepConfig,
-  PoRepPublicClient,
-} from '../po-rep-indexer.types';
-import { RpcMetricsContext } from '../rpc-metrics-context.service';
+  FilecoinIndexerConfig,
+  FilecoinPublicClient,
+} from './filecoin-indexer.types';
+import { RpcMetricsContext } from './rpc-metrics-context.service';
 
 export type LogsForEvents<EventType extends AbiEvent> = GetLogsReturnType<
   undefined,
@@ -36,60 +35,31 @@ export type LogsForEvents<EventType extends AbiEvent> = GetLogsReturnType<
 >;
 
 @Injectable()
-export abstract class AbstractPoRepIndexerRunner<
+export abstract class AbstractFilecoinIndexerRunner<
   EventType extends AbiEvent = AbiEvent,
   Changes = LogsForEvents<EventType>,
 > implements OnApplicationBootstrap {
-  // Returns runner name used for storing information about indexing
-  public abstract getName(): string;
-
-  // Increase returned value to trigger cleanup on next run and index from the beginning
-  protected abstract getVersion(): number;
-
-  // Return block height from which indexing should start initially and
-  // after every cleanup
-  protected abstract getOriginBlock(): bigint;
-
-  // Returns maximum number of blocks to be processed every iteration
-  protected abstract getBatchBlockSize(): bigint;
-
-  // Returns events that should be processed
-  protected abstract getEventTypes(): EventType[];
-
-  // Returns address or list of addresses from which indexed logs should originate
-  protected abstract getOriginAddresses(): Address | Address[] | undefined;
-
-  // Remove indexed data when version changes
-  protected abstract cleanup(tx: TransactionContext): Promise<void>;
-
-  // Return changes based on processed logs, along with all the data needed to
-  // save them
-  protected abstract getChanges(
-    logs: LogsForEvents<EventType>,
-  ): Changes | Promise<Changes>;
-
-  // Save changes to the DB
-  protected abstract updateDb(
-    tx: TransactionContext,
-    changes: Changes,
-  ): Promise<void>;
-
   protected logger: Logger;
   private isRunning: boolean = false;
 
   constructor(
-    protected readonly configService: ConfigService<PoRepConfig, true>,
+    protected readonly configService: ConfigService<
+      FilecoinIndexerConfig,
+      true
+    >,
     protected readonly schedulerRegistry: SchedulerRegistry,
     @InjectQueryBuilder() protected readonly queryBuilder: QueryBuilder,
     @Inject(RECENT_NODE_CLIENT)
-    protected readonly recentNodeClient: PoRepPublicClient,
+    protected readonly recentNodeClient: FilecoinPublicClient,
     @Inject(ARCHIVE_NODE_CLIENT)
-    protected readonly archiveNodeClient: PoRepPublicClient,
-    protected readonly dealManifestService: DealManifestService,
+    protected readonly archiveNodeClient: FilecoinPublicClient,
     protected readonly rpcMetricsContext: RpcMetricsContext,
   ) {
     this.logger = new Logger(this.getName());
   }
+
+  // Returns runner name used for storing information about indexing
+  public abstract getName(): string;
 
   public onApplicationBootstrap() {
     // Start indexing right after application is up instead of waiting for the
@@ -142,6 +112,49 @@ export abstract class AbstractPoRepIndexerRunner<
     while (keepRunning) {
       keepRunning = await this.executeBatchWithTimeoutRetries(0);
     }
+  }
+
+  // Return changes based on processed logs, along with all the data needed to
+
+  // Increase returned value to trigger cleanup on next run and index from the beginning
+  protected abstract getVersion(): number;
+
+  // after every cleanup
+  protected abstract getOriginBlock(): bigint;
+
+  // Returns maximum number of blocks to be processed every iteration
+  protected abstract getBatchBlockSize(): bigint;
+
+  // Returns events that should be processed
+  protected abstract getEventTypes(): EventType[];
+
+  // Returns address or list of addresses from which indexed logs should originate
+  protected abstract getOriginAddresses(): Address | Address[] | undefined;
+
+  // Remove indexed data when version changes
+  protected abstract cleanup(tx: TransactionContext): Promise<void>;
+
+  // save them
+  protected abstract getChanges(
+    logs: LogsForEvents<EventType>,
+  ): Changes | Promise<Changes>;
+
+  // Save changes to the DB
+  protected abstract updateDb(
+    tx: TransactionContext,
+    changes: Changes,
+  ): Promise<void>;
+
+  protected getArchiveNodeThreshold(): bigint {
+    return 1920n;
+  }
+
+  protected getRetryTimeoutMs(): number {
+    return 60000; // 60 seconds
+  }
+
+  protected getMaxTimeoutRetries(): number {
+    return 10;
   }
 
   private async executeBatchWithTimeoutRetries(
@@ -362,18 +375,6 @@ export abstract class AbstractPoRepIndexerRunner<
     );
 
     return keepRunning;
-  }
-
-  protected getArchiveNodeThreshold(): bigint {
-    return 1920n;
-  }
-
-  protected getRetryTimeoutMs(): number {
-    return 60000; // 60 seconds
-  }
-
-  protected getMaxTimeoutRetries(): number {
-    return 10;
   }
 
   private sortLogs<T extends Log>(logs: T[]): T[] {
