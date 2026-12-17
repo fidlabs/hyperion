@@ -336,7 +336,7 @@ export class FilecoinPayController extends ControllerBase {
       );
   }
 
-  private __getTransactionsCountQuery(period: StatisticsPeriodBoundaries) {
+  private getTransactionsCountQuery(period: StatisticsPeriodBoundaries) {
     const config = { testnet: this.poRepService.isTestnet() };
     const endBlock = dateToFilecoinBlockHeight(period.end.toJSDate(), config);
     const query = this.queryBuilder
@@ -354,7 +354,7 @@ export class FilecoinPayController extends ControllerBase {
     return query.where('p.createdAtBlock', '>=', startBlock.toString());
   }
 
-  private __isFcssPayment(eb: PaymentExpressionBuilder) {
+  private isFcssPayment(eb: PaymentExpressionBuilder) {
     return eb.exists(
       eb
         .selectFrom('po_rep_deal as d')
@@ -363,7 +363,7 @@ export class FilecoinPayController extends ControllerBase {
     );
   }
 
-  private __isFwssPayment(eb: PaymentExpressionBuilder) {
+  private isFwssPayment(eb: PaymentExpressionBuilder) {
     const operator = this.configService
       .get('FWSS_PROXY_CONTRACT_ADDRESS', { infer: true })
       .toLowerCase();
@@ -379,7 +379,7 @@ export class FilecoinPayController extends ControllerBase {
     );
   }
 
-  private async _getTransactionsCountByWindow(
+  private async getTransactionsCountByWindow(
     service: Exclude<ServiceType, 'all'>,
     period: StatisticsPeriodBoundaries,
     windowSize: PoRepHistoryParameters['windowSize'],
@@ -387,7 +387,7 @@ export class FilecoinPayController extends ControllerBase {
     const genesisTimestamp = getFilecoinGenesisTimestamp({
       testnet: this.poRepService.isTestnet(),
     });
-    const results = await this.__getTransactionsCountQuery(period)
+    const results = await this.getTransactionsCountQuery(period)
       .select((eb) =>
         truncateToWindowSize(
           filecoinBlockNumberToTimestamp({
@@ -398,9 +398,7 @@ export class FilecoinPayController extends ControllerBase {
         ).as('window_start'),
       )
       .where((eb) =>
-        service === 'fcss'
-          ? this.__isFcssPayment(eb)
-          : this.__isFwssPayment(eb),
+        service === 'fcss' ? this.isFcssPayment(eb) : this.isFwssPayment(eb),
       )
       .groupBy('window_start')
       .execute();
@@ -413,33 +411,33 @@ export class FilecoinPayController extends ControllerBase {
     );
   }
 
-  private async _getFcssTransactionsCount(
+  private async getFcssTransactionsCount(
     period: StatisticsPeriodBoundaries,
   ): Promise<number> {
-    const { count } = await this.__getTransactionsCountQuery(period)
-      .where((eb) => this.__isFcssPayment(eb))
+    const { count } = await this.getTransactionsCountQuery(period)
+      .where((eb) => this.isFcssPayment(eb))
       .executeTakeFirstOrThrow();
 
     return stringToNumber(count.toString());
   }
 
-  private async _getFwssTransactionsCount(
+  private async getFwssTransactionsCount(
     period: StatisticsPeriodBoundaries,
   ): Promise<number> {
-    const { count } = await this.__getTransactionsCountQuery(period)
-      .where((eb) => this.__isFwssPayment(eb))
+    const { count } = await this.getTransactionsCountQuery(period)
+      .where((eb) => this.isFwssPayment(eb))
       .executeTakeFirstOrThrow();
 
     return stringToNumber(count.toString());
   }
 
-  private async _getTransactionsCountForPeriod(
+  private async getTransactionsCountForPeriod(
     period: StatisticsPeriodBoundaries,
     service: ServiceType,
   ): Promise<TransactionsCountStatistics> {
     const [fcss, fwss] = await Promise.all([
-      service === 'fwss' ? null : this._getFcssTransactionsCount(period),
-      service === 'fcss' ? null : this._getFwssTransactionsCount(period),
+      service === 'fwss' ? null : this.getFcssTransactionsCount(period),
+      service === 'fcss' ? null : this.getFwssTransactionsCount(period),
     ]);
 
     return {
@@ -480,19 +478,18 @@ export class FilecoinPayController extends ControllerBase {
     const [fcss, fwss] = await Promise.all([
       service === 'fwss'
         ? null
-        : this._getTransactionsCountByWindow('fcss', windowsPeriod, windowSize),
+        : this.getTransactionsCountByWindow('fcss', windowsPeriod, windowSize),
       service === 'fcss'
         ? null
-        : this._getTransactionsCountByWindow('fwss', windowsPeriod, windowSize),
+        : this.getTransactionsCountByWindow('fwss', windowsPeriod, windowSize),
     ]);
 
-    const firstWindow =
-      start ??
-      DateTime.min(
-        ...[...(fcss?.keys() ?? []), ...(fwss?.keys() ?? [])].map((date) =>
-          DateTime.fromISO(date, { zone: 'UTC' }),
-        ),
-      );
+    const fcssDates = [...(fcss?.keys() ?? [])];
+    const fwssDates = [...(fwss?.keys() ?? [])];
+    const windowStarts = [...fcssDates, ...fwssDates].map((date) =>
+      DateTime.fromISO(date, { zone: 'UTC' }),
+    );
+    const firstWindow = start ?? DateTime.min(...windowStarts);
 
     if (!firstWindow) {
       return [];
@@ -540,9 +537,9 @@ export class FilecoinPayController extends ControllerBase {
     const periods = this.getStatisticsPeriods(period);
 
     const [current, previous] = await Promise.all([
-      this._getTransactionsCountForPeriod(periods.current, service),
+      this.getTransactionsCountForPeriod(periods.current, service),
       periods.previous
-        ? this._getTransactionsCountForPeriod(periods.previous, service)
+        ? this.getTransactionsCountForPeriod(periods.previous, service)
         : null,
     ]);
 
