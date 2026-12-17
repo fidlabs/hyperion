@@ -4,7 +4,6 @@ import { type DB, type TransactionContext } from 'src/db';
 import { createFilecoinPayAccountsLockupsQuery } from 'src/db/queries/filecoin-pay-accounts-lockups.query';
 import FilecoinPayV1ABI from './abis/filecoin-pay-v1-abi';
 import { AbstractFilecoinIndexerRunner } from '../core/abstract-filecoin-indexer.runner';
-import { Injectable } from '@nestjs/common';
 
 import {
   type AbiEvent,
@@ -68,7 +67,6 @@ function isRailLog(log: Log): log is RailLog {
   return 'railId' in log.args;
 }
 
-@Injectable()
 export class FilecoinPayIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> {
   public getName(): string {
     return FilecoinPayIndexerRunner.name;
