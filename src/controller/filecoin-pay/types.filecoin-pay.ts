@@ -267,4 +267,10 @@ export class GetTransactionsHistoryResponse {
       one-time payments) in the window, for each service`,
   })
   transactionsCount: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Cumulative number of Filecoin Pay payment events (settlements
+      and one-time payments) up to the window end, for each service`,
+  })
+  cumulativeTransactionsCount: ServiceTypeValue;
 }
