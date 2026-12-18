@@ -71,6 +71,13 @@ export class EconomicsRevenueHistoryEntry {
       One-time payments are not included.`,
   })
   revenue: EconomicsServiceAmount;
+
+  @ApiProperty({
+    description: `Cumulative amount settled in the requested token on Filecoin
+      Pay rails of deals up to the window end, in base units of the token,
+      before fees. One-time payments are not included.`,
+  })
+  cumulativeRevenue: EconomicsServiceAmount;
 }
 
 export class GetVolumeHistoryRequest extends OmitType(EconomicsHistoryRequest, [

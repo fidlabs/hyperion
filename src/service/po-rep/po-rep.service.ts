@@ -862,10 +862,18 @@ export class PoRepService {
       windowSize: windowSize,
     });
 
+    let cumulativeRevenue = 0n;
     const history = volumeHistory.map((entry) => {
+      const revenue = this.getTokenAmountValue(
+        entry.volumeByToken,
+        tokenAddress,
+      );
+      cumulativeRevenue += BigInt(revenue);
+
       return {
         date: entry.date,
-        revenue: this.getTokenAmountValue(entry.volumeByToken, tokenAddress),
+        revenue: revenue,
+        cumulativeRevenue: cumulativeRevenue.toString(),
       };
     });
 

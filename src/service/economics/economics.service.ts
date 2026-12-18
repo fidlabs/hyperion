@@ -52,6 +52,11 @@ export class EconomicsService {
           fcss: entry.revenue,
           fwss: null,
         },
+        cumulativeRevenue: {
+          total: entry.cumulativeRevenue,
+          fcss: entry.cumulativeRevenue,
+          fwss: null,
+        },
       };
     });
   }

@@ -20,6 +20,7 @@ export interface EconomicsServiceSplitValue {
 export interface EconomicsServiceRevenueHistoryEntry {
   date: string;
   revenue: EconomicsServiceAmount;
+  cumulativeRevenue: EconomicsServiceAmount;
 }
 
 export interface EconomicsServiceVolumeHistoryEntry {
