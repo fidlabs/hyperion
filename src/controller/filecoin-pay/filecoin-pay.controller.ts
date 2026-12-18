@@ -478,13 +478,19 @@ export class FilecoinPayController extends ControllerBase {
       null;
     const windowsPeriod = { start: start, end: end };
 
-    const [fcss, fwss] = await Promise.all([
+    const [fcss, fwss, countBeforeStart] = await Promise.all([
       service === 'fwss'
         ? null
         : this.getTransactionsCountByWindow('fcss', windowsPeriod, windowSize),
       service === 'fcss'
         ? null
         : this.getTransactionsCountByWindow('fwss', windowsPeriod, windowSize),
+      start
+        ? this.getTransactionsCountForPeriod(
+            { start: null, end: start },
+            service,
+          )
+        : null,
     ]);
 
     const fcssDates = [...(fcss?.keys() ?? [])];
@@ -499,6 +505,8 @@ export class FilecoinPayController extends ControllerBase {
     }
 
     const history: GetTransactionsHistoryResponse[] = [];
+    let fcssCumulativeCount = countBeforeStart?.fcss ?? 0;
+    let fwssCumulativeCount = countBeforeStart?.fwss ?? 0;
 
     for (
       let window = firstWindow;
@@ -508,6 +516,8 @@ export class FilecoinPayController extends ControllerBase {
       const date = window.toISODate();
       const fcssCount = fcss ? (fcss.get(date) ?? 0) : null;
       const fwssCount = fwss ? (fwss.get(date) ?? 0) : null;
+      fcssCumulativeCount += fcssCount ?? 0;
+      fwssCumulativeCount += fwssCount ?? 0;
 
       history.push({
         date: date,
@@ -515,6 +525,11 @@ export class FilecoinPayController extends ControllerBase {
           fcss: fcssCount,
           fwss: fwssCount,
           total: (fcssCount ?? 0) + (fwssCount ?? 0),
+        },
+        cumulativeTransactionsCount: {
+          fcss: fcss ? fcssCumulativeCount : null,
+          fwss: fwss ? fwssCumulativeCount : null,
+          total: fcssCumulativeCount + fwssCumulativeCount,
         },
       });
     }
