@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.8.0](https://github.com/fidlabs/hyperion/compare/v1.7.0...v1.8.0) (2026-12-18)
+
+
+### Features
+
+* add client datasets history endpoint ([b8904f3](https://github.com/fidlabs/hyperion/commit/b8904f30887183783a926b8ace0a800881bc2529))
+* add cumulative revenue to revenue history ([2600794](https://github.com/fidlabs/hyperion/commit/260079406fb41f5374331415274942298b8816c2))
+* add fwss filecoin pay transaction count ([b2d125c](https://github.com/fidlabs/hyperion/commit/b2d125cf1b2fbda59974b50986d4af79b63fd7d5))
+* add overview history series for transactions, volume, active clients and datasets ([#88](https://github.com/fidlabs/hyperion/issues/88)) ([79d134b](https://github.com/fidlabs/hyperion/commit/79d134be59bf984d3c159df6b6a9f710a4207dfc))
+* add storage providers leaderboard endpoint ([#86](https://github.com/fidlabs/hyperion/issues/86)) ([ddf2105](https://github.com/fidlabs/hyperion/commit/ddf2105cb640f572cd6c4ee64c1096206930ff48))
+* replace deals count with datasets count in client details ([58b65ac](https://github.com/fidlabs/hyperion/commit/58b65ac55f48ad5c2d24a06fab73b1227ac46b02))
+
+
+### Refactoring
+
+* return sla target once in client sla history ([62e6069](https://github.com/fidlabs/hyperion/commit/62e6069acc544a80a39cd5cdc1eeee8b675bd304))
+
+
+### Maintenance
+
+* conventional commits enforcement with husky + commitlint ([a4e3901](https://github.com/fidlabs/hyperion/commit/a4e3901661878562290597df32df5595d6bea926))
+
 ## [1.7.0](https://github.com/fidlabs/hyperion/compare/v1.6.0...v1.7.0) (2026-12-14)
 
 
