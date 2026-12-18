@@ -12,22 +12,4 @@ export class PoRepPriceOracleService {
   public isUsdStablecoin(tokenAddress: string): boolean {
     return USD_STABLECOIN_ADDRESSES.has(getAddress(tokenAddress));
   }
-
-  public async getTokenExchangeRateUSD(tokenAddress: string): Promise<number> {
-    return this.isUsdStablecoin(tokenAddress) ? 1 : 0;
-  }
-
-  public async getTokensExchangeRatesUSD<T extends string>(
-    tokenAddresses: T[],
-  ): Promise<Map<T, number>> {
-    const tokenExchangeRateRequests = tokenAddresses.map((tokenAddress) => {
-      return Promise.all([
-        tokenAddress,
-        this.getTokenExchangeRateUSD(tokenAddress),
-      ]);
-    });
-
-    const tokensExchangeRates = await Promise.all(tokenExchangeRateRequests);
-    return new Map(tokensExchangeRates);
-  }
 }
