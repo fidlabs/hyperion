@@ -221,6 +221,12 @@ export class ClientsStatistics {
 
 export class ClientDetails extends GetPoRepClientResponse {
   @ApiProperty({
+    description: `Count of client datasets. Dataset is a unique pair of client
+      and deal manifest hash, deals in any state are counted.`,
+  })
+  datasetsCount: ServiceTypeValue;
+
+  @ApiProperty({
     description: `Status of client Filecoin Pay account. Not set up when it has
       no funds and no lockup rate, empty when it has no available funds, low
       balance when available funds cover lockups for less than 30 days.`,
@@ -230,6 +236,7 @@ export class ClientDetails extends GetPoRepClientResponse {
 
   constructor(client: ClientDetails) {
     super(client);
+    this.datasetsCount = client.datasetsCount;
     this.walletStatus = client.walletStatus;
   }
 }

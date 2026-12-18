@@ -27,7 +27,6 @@ export function createPoRepClientStatisticsQuery(
   return createPoRepDealsQuery(qb, { clientsAddresses: clientAddress })
     .select((eb) => [
       'client_address',
-      eb.fn.count('deal_id').as('deals_count'),
       eb.fn.min('rail_activated_at_epoch').as('first_onboarded_epoch'),
     ])
     .groupBy('client_address');
