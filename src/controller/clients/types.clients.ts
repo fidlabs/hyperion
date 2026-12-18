@@ -70,6 +70,26 @@ export class ClientsHistoryEntry {
   averageDatasetsPerClient: ServiceTypeValue;
 }
 
+export class ClientDatasetsHistoryEntry {
+  @ApiProperty({
+    description: 'Window start ISO date (UTC)',
+  })
+  date: string;
+
+  @ApiProperty({
+    description: `Count of datasets onboarded by the client in the window, eg.
+      datasets with their first deal created in the window. Dataset is a
+      unique pair of client and deal manifest hash.`,
+  })
+  datasetsCount: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Cumulative count of client datasets up to the window end,
+      deals in any state are counted`,
+  })
+  cumulativeDatasetsCount: ServiceTypeValue;
+}
+
 export class ClientsRevenueConcentrationHistoryEntry {
   @ApiProperty({
     description: 'Window start ISO date (UTC)',

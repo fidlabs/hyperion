@@ -29,6 +29,7 @@ import {
 } from '../base/controller-base';
 
 import {
+  ClientDatasetsHistoryEntry,
   ClientDetails,
   ClientsHistoryEntry,
   ClientsHistoryRequest,
@@ -261,6 +262,55 @@ export class ClientsController extends ControllerBase {
       ...client,
       datasetsCount: clientEntry.datasetsCount,
       walletStatus: clientEntry.walletStatus,
+    });
+  }
+
+  @Get('/:clientAddress/datasets-history')
+  @ApiOperation({
+    summary:
+      'Get the history of datasets onboarded by a single client (payer wallet), starting from the period start',
+  })
+  @ApiOkResponse({
+    type: [ClientDatasetsHistoryEntry],
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid client address or query parameters',
+  })
+  @ApiNotFoundResponse({
+    description: 'Client does not exist',
+  })
+  @ApiNotImplementedResponse({
+    description: 'History for FWSS is not implemented yet',
+  })
+  public async getClientDatasetsHistory(
+    @Param() query: GetPoRepClientRequest,
+    @Query()
+    {
+      period = '30d',
+      service = 'all',
+      windowSize = 'day',
+    }: ClientsHistoryRequest,
+  ): Promise<ClientDatasetsHistoryEntry[]> {
+    this.validateServiceImplemented(service);
+
+    const fcss = await this.poRepService.getClientDatasetsHistory(
+      query.clientAddress,
+      this.getStatisticsPeriods(period).current.start,
+      windowSize,
+    );
+
+    if (!fcss) {
+      throw new NotFoundException(
+        `Client with address "${query.clientAddress}" does not exist`,
+      );
+    }
+
+    return fcss.map((entry) => {
+      return {
+        date: entry.date,
+        datasetsCount: this.fcssOnly(entry.datasetsCount),
+        cumulativeDatasetsCount: this.fcssOnly(entry.cumulativeDatasetsCount),
+      };
     });
   }
 

@@ -703,6 +703,12 @@ export interface PoRepProvidersHistoryEntry {
   activeProvidersCount: number;
 }
 
+export interface PoRepClientDatasetsHistoryEntry {
+  date: string;
+  datasetsCount: number;
+  cumulativeDatasetsCount: number;
+}
+
 export interface PoRepClientsHistoryEntry {
   date: string;
   newClientsCount: number;

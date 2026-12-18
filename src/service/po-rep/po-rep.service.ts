@@ -20,6 +20,7 @@ import { PoRepPriceOracleService } from '../po-rep-price-oracle/po-rep-price-ora
 import { StatisticsPeriodBoundaries } from 'src/controller/base/controller-base';
 
 import {
+  createPoRepClientDatasetsHistoryQuery,
   createPoRepClientDealsHistoryQuery,
   createPoRepClientsHistoryQuery,
   createPoRepClientSpendQuery,
@@ -53,6 +54,7 @@ import {
 
 import {
   DealRailState,
+  PoRepClientDatasetsHistoryEntry,
   PoRepClientsHistoryEntry,
   PoRepClientsRevenueConcentrationHistoryEntry,
   PoRepClientsStatistics,
@@ -1301,6 +1303,44 @@ export class PoRepService {
         dealsCount: stringToNumber(result.window_total.toString()),
         cumulativeDealsCount: stringToNumber(
           result.cumulative_total.toString(),
+        ),
+      };
+    });
+
+    return this.filterHistoryFromPeriodStart(history, periodStart, windowSize);
+  }
+
+  public async getClientDatasetsHistory(
+    clientAddress: string,
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<PoRepClientDatasetsHistoryEntry[] | null> {
+    const address = getAddress(clientAddress);
+
+    if (!(await this.clientExists(address))) {
+      return null;
+    }
+
+    const results = await createPoRepClientDatasetsHistoryQuery(
+      this.queryBuilder,
+      {
+        clientAddress: address,
+        genesisTimestamp: getFilecoinGenesisTimestamp({
+          testnet: this.isTestnet(),
+        }),
+        windowSize: windowSize,
+        periodStart: periodStart !== null ? periodStart.toJSDate() : null,
+      },
+    ).execute();
+
+    const history = results.map((result) => {
+      return {
+        date: DateTime.fromJSDate(result.window_start, {
+          zone: 'UTC',
+        }).toISODate(),
+        datasetsCount: stringToNumber(result.new_datasets_count.toString()),
+        cumulativeDatasetsCount: stringToNumber(
+          result.total_datasets_count.toString(),
         ),
       };
     });
