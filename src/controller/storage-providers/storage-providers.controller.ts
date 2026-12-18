@@ -17,6 +17,8 @@ import {
   StorageProvidersEarningsAgainstSlaRequest,
   GetStorageProvidersHistoryResponse,
   GetStorageProvidersHistoryRequest,
+  GetStorageProvidersLeaderboardResponse,
+  GetStorageProvidersLeaderboardRequest,
   StorageProvidersPeriodStatistics,
   GetStorageProvidersSlaHistoryResponse,
   GetStorageProvidersStatisticsResponse,
@@ -186,6 +188,52 @@ export class StorageProvidersController extends ControllerBase {
           service: 'fcss',
         };
       }),
+    };
+  }
+
+  @Get('/leaderboard')
+  @ApiOperation({
+    summary:
+      'Get storage providers ranked by earnings, average SLA or onboarded datasets in the last 30 days',
+  })
+  @ApiOkResponse({
+    type: GetStorageProvidersLeaderboardResponse,
+  })
+  @ApiBadRequestResponse({
+    description: 'Query parameters validation error',
+  })
+  @ApiNotImplementedResponse({
+    description: 'Leaderboard for FWSS is not implemented yet',
+  })
+  public async getLeaderboard(
+    @Query()
+    {
+      service = 'all',
+      sortBy = 'earnings',
+      limit,
+      page = 1,
+    }: GetStorageProvidersLeaderboardRequest,
+  ): Promise<GetStorageProvidersLeaderboardResponse> {
+    this.validateServiceImplemented(service);
+
+    const currentPeriod = this.getStatisticsPeriods('30d').current;
+    const fcss = await this.poRepService.getProvidersLeaderboard(
+      { start: currentPeriod.start, end: currentPeriod.end },
+      sortBy,
+      { limit: limit, page: page },
+    );
+
+    return {
+      periodStart: currentPeriod.start.toJSDate(),
+      periodEnd: currentPeriod.end.toJSDate(),
+      slaTarget: this.fcssOnlyWithoutTotal(fcss.slaTarget),
+      sortBy: sortBy,
+      providers: fcss.providers.map((provider, index) => ({
+        ...provider,
+        service: 'fcss',
+        rank: (limit ? (page - 1) * limit : 0) + index + 1,
+      })),
+      pagination: fcss.pagination,
     };
   }
 

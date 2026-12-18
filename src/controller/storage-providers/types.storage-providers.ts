@@ -1,5 +1,14 @@
-import { ApiProperty, IntersectionType, PickType } from '@nestjs/swagger';
 import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  OmitType,
+  PickType,
+} from '@nestjs/swagger';
+import { IsIn, IsOptional } from 'class-validator';
+import {
+  PaginationMetadata,
+  PaginationParameters,
   PoRepHistoryParameters,
   TokenAmount,
 } from 'src/service/po-rep/types.po-rep';
@@ -81,6 +90,12 @@ export class StorageProviderEarningsAgainstSla {
     nullable: true,
   })
   averageSla: number | null;
+
+  @ApiProperty({
+    description: `Count of datasets onboarded by the provider since the start,
+      eg. distinct client and manifest pairs of deals with an activated rail`,
+  })
+  onboardedDatasetsCount: number;
 }
 
 export class GetStorageProvidersEarningsAgainstSlaResponse {
@@ -107,6 +122,56 @@ export class GetStorageProvidersEarningsAgainstSlaResponse {
     isArray: true,
   })
   providers: StorageProviderEarningsAgainstSla[];
+}
+
+export const leaderboardSortFields = ['earnings', 'sla', 'datasets'] as const;
+
+export type LeaderboardSortField = (typeof leaderboardSortFields)[number];
+
+export class GetStorageProvidersLeaderboardRequest extends IntersectionType(
+  StorageProvidersEarningsAgainstSlaRequest,
+  PaginationParameters,
+) {
+  @ApiPropertyOptional({
+    description: `Field providers are ranked by, in descending order,
+      "earnings" by default. Ties are ranked by earnings.`,
+    enum: leaderboardSortFields,
+  })
+  @IsOptional()
+  @IsIn(leaderboardSortFields)
+  sortBy?: LeaderboardSortField;
+}
+
+export class StorageProviderLeaderboardEntry extends StorageProviderEarningsAgainstSla {
+  @ApiProperty({
+    description: 'Position of the provider in the ranking, starts from 1',
+  })
+  rank: number;
+}
+
+export class GetStorageProvidersLeaderboardResponse extends OmitType(
+  GetStorageProvidersEarningsAgainstSlaResponse,
+  ['providers'],
+) {
+  @ApiProperty({
+    description: 'Field providers are ranked by',
+    enum: leaderboardSortFields,
+  })
+  sortBy: LeaderboardSortField;
+
+  @ApiProperty({
+    description: `Providers ranked by the sort field, one entry per provider
+      and service. Providers without measured SLA are ranked last by SLA.`,
+    type: StorageProviderLeaderboardEntry,
+    isArray: true,
+  })
+  providers: StorageProviderLeaderboardEntry[];
+
+  @ApiProperty({
+    description: 'Pagination metadata',
+    type: PaginationMetadata,
+  })
+  pagination: PaginationMetadata;
 }
 
 export class StorageProvidersSlaHistoryEntry {

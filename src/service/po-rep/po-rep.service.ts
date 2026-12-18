@@ -9,6 +9,10 @@ import { createPoRepDealsPaymentsHistoryQuery } from 'src/db/queries/po-rep-deal
 import { createPoRepDealsValueHistoryQuery } from 'src/db/queries/po-rep-deals-value-history.query';
 import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
 import { createPoRepProvidersQuery } from 'src/db/queries/po-rep-providers.query';
+import {
+  createPoRepProvidersLeaderboardQuery,
+  PoRepProvidersLeaderboardSortField,
+} from 'src/db/queries/po-rep-providers-leaderboard.query';
 import { createPoRepOnboardedDataHistoryQuery } from 'src/db/queries/po-rep-onboarded-data-history.query';
 import { createPoRepOnboardedDealsQuery } from 'src/db/queries/po-rep-onboarded-deals.query';
 import { createPoRepProviderEconomicsStatisticsQuery } from 'src/db/queries/po-rep-provider-economics-statistics.query';
@@ -75,6 +79,8 @@ import {
   GetProviderEconomicsStatisticsResponse,
   PoRepProvidersEarningsAgainstSla,
   PoRepStablecoinVolumeHistoryEntry,
+  PaginationMetadata,
+  PaginationParameters,
   PoRepProvidersHistoryEntry,
   PoRepProvidersStatistics,
   PoRepProviderStatus,
@@ -413,10 +419,8 @@ export class PoRepService {
     const uniqueTokens = uniq(
       perTokenResults.map((i) => i.token_address).filter((i) => i !== null),
     );
-    const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
+    const tokensDetails =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     return perTokenResults.reduce<GetProviderEconomicsStatisticsResponse>(
       (stats, result) => {
@@ -432,10 +436,6 @@ export class PoRepService {
         }
 
         const tokenDetails = tokensDetails.get(result.token_address);
-        const exchangeRateUSD = tokensExchangeRatesUSD.get(
-          result.token_address,
-        );
-        const tokenExponent = 10n ** BigInt(tokenDetails.tokenDecimals);
 
         const lastSettlementAt = (() => {
           const candidateLastSettlement = result.last_settlement_epoch
@@ -463,23 +463,17 @@ export class PoRepService {
             stringToNumber(result.active_rails_count.toString()),
           stablecoinTotalRevenueUSD:
             stats.stablecoinTotalRevenueUSD +
-            Decimal(result.total_revenue.toString())
-              .div(tokenExponent.toString())
-              .mul(exchangeRateUSD)
+            this.toStablecoinUSD(tokenDetails, result.total_revenue)
               .toDecimalPlaces(2)
               .toNumber(),
           stablecoinPredictedRevenueUSD:
             stats.stablecoinPredictedRevenueUSD +
-            Decimal(result.predicted_revenue.toString())
-              .div(tokenExponent.toString())
-              .mul(exchangeRateUSD)
+            this.toStablecoinUSD(tokenDetails, result.predicted_revenue)
               .toDecimalPlaces(2)
               .toNumber(),
           stablecoinTotalSettledUSD:
             stats.stablecoinTotalSettledUSD +
-            Decimal(result.total_amount_settled.toString())
-              .div(tokenExponent.toString())
-              .mul(exchangeRateUSD)
+            this.toStablecoinUSD(tokenDetails, result.total_amount_settled)
               .toDecimalPlaces(2)
               .toNumber(),
           totalRevenueByToken: this.sumTokenAmounts(stats.totalRevenueByToken, [
@@ -611,11 +605,18 @@ export class PoRepService {
   public async getProvidersEarningsAgainstSla(
     period: StatisticsPeriodBoundaries,
   ): Promise<PoRepProvidersEarningsAgainstSla> {
-    const [providersEarnings, dealsCompliance] = await Promise.all([
+    const [providersEarnings, dealsCompliance, providers] = await Promise.all([
       this.getProvidersEarnings(period),
       this.getPeriodDealsCompliance(period),
+      createPoRepProvidersQuery(this.queryBuilder).execute(),
     ]);
 
+    const providersDatasetsCounts = new Map(
+      providers.map((provider) => [
+        provider.provider_id,
+        stringToNumber(provider.onboarded_datasets_count) ?? 0,
+      ]),
+    );
     const providersDealsCompliance = groupBy(
       dealsCompliance,
       (item) => item.deal.providerId,
@@ -639,8 +640,85 @@ export class PoRepService {
           averageSla: this.getAverageSla(
             providersDealsCompliance[providerId] ?? [],
           ),
+          onboardedDatasetsCount: providersDatasetsCounts.get(providerId) ?? 0,
         };
       }),
+    };
+  }
+
+  public async getProvidersLeaderboard(
+    period: { start: DateTime; end: DateTime },
+    sortBy: PoRepProvidersLeaderboardSortField,
+    { limit, page = 1 }: PaginationParameters,
+  ): Promise<
+    PoRepProvidersEarningsAgainstSla & { pagination: PaginationMetadata }
+  > {
+    const tokensResults = await this.queryBuilder
+      .selectFrom('filecoin_pay_rail as r')
+      .innerJoin('po_rep_deal as d', 'd.railId', 'r.railId')
+      .select('r.token')
+      .distinct()
+      .execute();
+    const uniqueTokens = tokensResults.map((result) => result.token);
+    const tokensDetails =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
+
+    const leaderboardQuery = createPoRepProvidersLeaderboardQuery(
+      this.queryBuilder,
+      {
+        periodStart: period.start.toJSDate(),
+        periodEnd: period.end.toJSDate(),
+        periodStartEpoch: dateToFilecoinBlockHeight(period.start.toJSDate(), {
+          testnet: this.isTestnet(),
+        }),
+        periodEndEpoch: dateToFilecoinBlockHeight(period.end.toJSDate(), {
+          testnet: this.isTestnet(),
+        }),
+        genesisTimestamp: getFilecoinGenesisTimestamp({
+          testnet: this.isTestnet(),
+        }),
+        stablecoins: uniqueTokens
+          .filter((token) => this.priceOracle.isUsdStablecoin(token))
+          .map((token) => ({
+            address: token,
+            decimals: tokensDetails.get(token).tokenDecimals,
+          })),
+        sortBy: sortBy,
+      },
+    );
+    const [results, countResult] = await Promise.all([
+      leaderboardQuery
+        .$if(limit !== undefined, (query) =>
+          query.limit(limit!).offset((page - 1) * limit!),
+        )
+        .execute(),
+      this.queryBuilder
+        .selectFrom(leaderboardQuery.as('leaderboard'))
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .executeTakeFirstOrThrow(),
+    ]);
+    const totalCount = stringToNumber(countResult.count) ?? 0;
+
+    return {
+      slaTarget: this.getSlaTarget(),
+      providers: results.map((result) => ({
+        providerId: F0Id.from(result.provider_id).toString(),
+        stablecoinEarningsUSD: stringToNumber(result.earnings_usd) ?? 0,
+        earningsByToken: result.earnings_by_token.map((item) =>
+          this.toTokenAmount(
+            tokensDetails.get(item.token_address),
+            item.net_amount,
+          ),
+        ),
+        averageSla: stringToNumber(result.average_sla),
+        onboardedDatasetsCount:
+          stringToNumber(result.onboarded_datasets_count) ?? 0,
+      })),
+      pagination: {
+        page: page,
+        pagesCount: limit ? Math.ceil(totalCount / limit) : 1,
+        totalCount: totalCount,
+      },
     };
   }
 
@@ -789,10 +867,8 @@ export class PoRepService {
       endDate.diff(startDate, windowSize)[`${windowSize}s`] + 1;
 
     const uniqueTokens = uniq(data.map((item) => item.token_address));
-    const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
+    const tokensDetails =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     const dataByWindow = groupBy(
       data.filter((item) => item.window_start !== null),
@@ -806,24 +882,15 @@ export class PoRepService {
 
       (dataByWindow[entryISODate] ?? []).forEach((item) => {
         const tokenDetails = tokensDetails.get(item.token_address);
-        const tokenExchangeRateUSD = tokensExchangeRatesUSD.get(
-          item.token_address,
-        );
 
-        if (!tokenDetails || tokenExchangeRateUSD === undefined) {
-          throw new Error(
-            `Exchange rate or info not found for token "${item.token_address}"`,
-          );
+        if (!tokenDetails) {
+          throw new Error(`Info not found for token "${item.token_address}"`);
         }
-
-        const tokenExponent = 10n ** BigInt(tokenDetails.tokenDecimals);
 
         clientsRevenueUSD.set(
           item.client_address,
           (clientsRevenueUSD.get(item.client_address) ?? Decimal(0)).add(
-            Decimal(item.window_total.toString())
-              .div(tokenExponent.toString())
-              .mul(tokenExchangeRateUSD),
+            this.toStablecoinUSD(tokenDetails, item.window_total),
           ),
         );
       });
@@ -1022,10 +1089,8 @@ export class PoRepService {
     }).execute();
 
     const uniqueTokens = uniq(data.map((item) => item.token_address));
-    const [tokensInfo, tokensUSDExchangeRates] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
+    const tokensInfo =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     const dataByWindow = groupBy(
       data.filter((item) => item.window_start !== null),
@@ -1039,25 +1104,18 @@ export class PoRepService {
 
       const windowVolumeUSD = dataForWindow.reduce(
         (currentWindowVolumeUSD, result) => {
-          const tokenUSDExchangeRate = tokensUSDExchangeRates.get(
-            result.token_address,
-          );
-
           const tokenInfo = tokensInfo.get(result.token_address);
 
           // Should not happen but type safety
-          if (tokenUSDExchangeRate === undefined || !tokenInfo) {
+          if (!tokenInfo) {
             throw new Error(
-              `Exchange rate or info not found for token "${result.token_address}"`,
+              `Info not found for token "${result.token_address}"`,
             );
           }
 
-          const tokenExponent = Math.pow(10, tokenInfo.tokenDecimals);
-          const tokenWindowTotalUSD = Decimal(result.window_total.toString())
-            .div(tokenExponent)
-            .mul(tokenUSDExchangeRate);
-
-          return currentWindowVolumeUSD.add(tokenWindowTotalUSD);
+          return currentWindowVolumeUSD.add(
+            this.toStablecoinUSD(tokenInfo, result.window_total),
+          );
         },
         Decimal(0),
       );
@@ -1255,30 +1313,19 @@ export class PoRepService {
     ]);
 
     const uniqueTokens = uniq(spend.map((item) => item.token_address));
-    const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
+    const tokensDetails =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     const stablecoinSpendLast30DaysUSD = spend
       .reduce((totalUSD, item) => {
         const tokenDetails = tokensDetails.get(item.token_address);
-        const tokenExchangeRateUSD = tokensExchangeRatesUSD.get(
-          item.token_address,
-        );
 
-        if (!tokenDetails || tokenExchangeRateUSD === undefined) {
-          throw new Error(
-            `Exchange rate or info not found for token "${item.token_address}"`,
-          );
+        if (!tokenDetails) {
+          throw new Error(`Info not found for token "${item.token_address}"`);
         }
 
-        const tokenExponent = 10n ** BigInt(tokenDetails.tokenDecimals);
-
         return totalUSD.add(
-          Decimal(item.total_amount_settled.toString())
-            .div(tokenExponent.toString())
-            .mul(tokenExchangeRateUSD),
+          this.toStablecoinUSD(tokenDetails, item.total_amount_settled),
         );
       }, Decimal(0))
       .toDecimalPlaces(2)
@@ -1546,10 +1593,8 @@ export class PoRepService {
     const entriesCount =
       Math.ceil(endDate.diff(startDate, windowSize)[`${windowSize}s`]) + 1;
     const uniqueTokens = uniq(data.map((item) => item.token_address));
-    const [tokensInfo, tokensUSDExchangeRates] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
+    const tokensInfo =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     const dataByWindow = groupBy(
       data.filter((item) => item.window_start !== null),
@@ -1564,24 +1609,18 @@ export class PoRepService {
 
         const windowVolumeUSD = dataForWindow.reduce(
           (currentWindowVolumeUSD, result) => {
-            const tokenUSDExchangeRate = tokensUSDExchangeRates.get(
-              result.token_address,
-            );
             const tokenInfo = tokensInfo.get(result.token_address);
 
             // Should not happen but type safety
-            if (tokenUSDExchangeRate === undefined || !tokenInfo) {
+            if (!tokenInfo) {
               throw new Error(
-                `Exchange rate or info not found for token "${result.token_address}"`,
+                `Info not found for token "${result.token_address}"`,
               );
             }
 
-            const tokenExponent = Math.pow(10, tokenInfo.tokenDecimals);
-            const tokenWindowTotalUSD = Decimal(result.window_total.toString())
-              .div(tokenExponent)
-              .mul(tokenUSDExchangeRate);
-
-            return currentWindowVolumeUSD.add(tokenWindowTotalUSD);
+            return currentWindowVolumeUSD.add(
+              this.toStablecoinUSD(tokenInfo, result.window_total),
+            );
           },
           Decimal(0),
         );
@@ -1877,25 +1916,16 @@ export class PoRepService {
     ).execute();
 
     const uniqueTokens = uniq(earnings.map((item) => item.token_address));
-    const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
+    const tokensDetails =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     return earnings.reduce((providersEarnings, item) => {
       const providerId = item.provider_id.toString();
       const tokenDetails = tokensDetails.get(item.token_address);
-      const tokenExchangeRateUSD = tokensExchangeRatesUSD.get(
-        item.token_address,
-      );
 
-      if (!tokenDetails || tokenExchangeRateUSD === undefined) {
-        throw new Error(
-          `Exchange rate or info not found for token "${item.token_address}"`,
-        );
+      if (!tokenDetails) {
+        throw new Error(`Info not found for token "${item.token_address}"`);
       }
-
-      const tokenExponent = 10n ** BigInt(tokenDetails.tokenDecimals);
 
       const providerEarnings = providersEarnings.get(providerId) ?? {
         stablecoinUSD: Decimal(0),
@@ -1904,15 +1934,26 @@ export class PoRepService {
 
       return providersEarnings.set(providerId, {
         stablecoinUSD: providerEarnings.stablecoinUSD.add(
-          Decimal(item.net_amount.toString())
-            .div(tokenExponent.toString())
-            .mul(tokenExchangeRateUSD),
+          this.toStablecoinUSD(tokenDetails, item.net_amount),
         ),
         byToken: this.sumTokenAmounts(providerEarnings.byToken, [
           this.toTokenAmount(tokenDetails, item.net_amount),
         ]),
       });
     }, new Map<string, { stablecoinUSD: PrismaRuntime.Decimal; byToken: TokenAmount[] }>());
+  }
+
+  private toStablecoinUSD(
+    tokenDetails: TokenDetails,
+    value: { toString(): string },
+  ): PrismaRuntime.Decimal {
+    if (!this.priceOracle.isUsdStablecoin(tokenDetails.tokenAddress)) {
+      return Decimal(0);
+    }
+
+    return Decimal(value.toString()).div(
+      (10n ** BigInt(tokenDetails.tokenDecimals)).toString(),
+    );
   }
 
   private toTokenAmount(
