@@ -246,18 +246,22 @@ export class ClientsController extends ControllerBase {
   public async getClient(
     @Param() query: GetPoRepClientRequest,
   ): Promise<ClientDetails> {
-    const [client, walletStatus] = await Promise.all([
+    const [client, clientEntry] = await Promise.all([
       this.poRepService.getClient(query.clientAddress),
-      this.clientsService.getClientWalletStatus(query.clientAddress),
+      this.clientsService.getClient(query.clientAddress),
     ]);
 
-    if (!client) {
+    if (!client || !clientEntry) {
       throw new NotFoundException(
         `Client with address "${query.clientAddress}" does not exist`,
       );
     }
 
-    return new ClientDetails({ ...client, walletStatus: walletStatus });
+    return new ClientDetails({
+      ...client,
+      datasetsCount: clientEntry.datasetsCount,
+      walletStatus: clientEntry.walletStatus,
+    });
   }
 
   private async getPeriodStatistics(

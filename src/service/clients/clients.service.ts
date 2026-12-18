@@ -13,6 +13,7 @@ import { filecoinCalibration } from 'viem/chains';
 import { PoRepClientWalletStatus } from '../po-rep/types.po-rep';
 import {
   ClientsServiceList,
+  ClientsServiceListEntry,
   ClientsServiceListParameters,
 } from './types.clients';
 
@@ -49,17 +50,7 @@ export class ClientsService {
     const totalCount = stringToNumber(countResult.count.toString()) ?? 0;
 
     return {
-      data: results.map((result) => {
-        return {
-          clientAddress: result.client_address,
-          datasetsCount: {
-            total: stringToNumber(result.datasets_count),
-            fcss: stringToNumber(result.fcss_datasets_count),
-            fwss: null,
-          },
-          walletStatus: result.wallet_status,
-        };
-      }),
+      data: results.map((result) => this.toListEntry(result)),
       pagination: {
         page: page,
         pagesCount: limit ? Math.ceil(totalCount / limit) : 1,
@@ -68,14 +59,31 @@ export class ClientsService {
     };
   }
 
-  public async getClientWalletStatus(
+  public async getClient(
     clientAddress: string,
-  ): Promise<PoRepClientWalletStatus> {
+  ): Promise<ClientsServiceListEntry | null> {
     const result = await this.createListQuery('all')
       .where('cd.client', '=', getAddress(clientAddress))
       .executeTakeFirst();
 
-    return result?.wallet_status ?? 'not_set_up';
+    return result ? this.toListEntry(result) : null;
+  }
+
+  private toListEntry(result: {
+    client_address: string;
+    datasets_count: string;
+    fcss_datasets_count: string;
+    wallet_status: PoRepClientWalletStatus;
+  }): ClientsServiceListEntry {
+    return {
+      clientAddress: result.client_address,
+      datasetsCount: {
+        total: stringToNumber(result.datasets_count),
+        fcss: stringToNumber(result.fcss_datasets_count),
+        fwss: null,
+      },
+      walletStatus: result.wallet_status,
+    };
   }
 
   private createListQuery(

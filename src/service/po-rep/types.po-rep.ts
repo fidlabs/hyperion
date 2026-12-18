@@ -1116,11 +1116,6 @@ export class GetPoRepClientResponse {
   servicesUsed: PoRepClientServicesUsed;
 
   @ApiProperty({
-    description: 'Total count of deals made by the client, in any state',
-  })
-  dealsCount: number;
-
-  @ApiProperty({
     description: `ISO Datetime of the first client deal reaching
       ${PoRepDealState.ACTIVE} state, eg. payment rail activation. Null when
       none of the client deals was onboarded yet.`,

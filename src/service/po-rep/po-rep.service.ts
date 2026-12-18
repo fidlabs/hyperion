@@ -1251,7 +1251,6 @@ export class PoRepService {
         fcss: true,
         fwss: null,
       },
-      dealsCount: stringToNumber(statistics.deals_count.toString()),
       firstOnboardedAt:
         statistics.first_onboarded_epoch !== null
           ? this.epochToDate(BigInt(statistics.first_onboarded_epoch))
