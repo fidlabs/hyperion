@@ -22,6 +22,11 @@ export interface EconomicsServiceRevenueHistoryEntry {
   revenue: EconomicsServiceAmount;
 }
 
+export interface EconomicsServiceVolumeHistoryEntry {
+  date: string;
+  stablecoinVolumeUSD: EconomicsServiceSplitValue & { total: number | null };
+}
+
 export interface EconomicsServiceFeeShareHistoryEntry {
   date: string;
   feeShare: EconomicsServiceSplitValue;

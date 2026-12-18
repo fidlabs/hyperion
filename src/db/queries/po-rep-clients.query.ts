@@ -3,6 +3,7 @@ import { QueryBuilder } from '../query-builder';
 import { castToInterval } from './helpers/cast-to-inteval.helper';
 import { filecoinBlockNumberToTimestamp } from './helpers/filecoin-block-number-to-timestamp.helper';
 import { createPoRepDealsQuery } from './po-rep-deals.query';
+import { createPoRepDealActivityQuery } from './po-rep-providers-statistics.query';
 import { truncateToWindowSize } from './po-rep-onboarded-data-history.query';
 
 export interface CreatePoRepClientQueryParameters {
@@ -200,16 +201,59 @@ export function createPoRepClientsHistoryQuery(
     ])
     .groupBy('window_start');
 
+  const activeClientsCTE = qb
+    .with('wd', windowDatesCTE)
+    .with('deal_activity', createPoRepDealActivityQuery(qb))
+    .selectFrom('wd')
+    .innerJoin('deal_activity as da', (join) =>
+      join.on((eb) =>
+        eb.and([
+          eb(
+            filecoinBlockNumberToTimestamp({
+              blockNumber: eb.ref('da.activated_at_epoch'),
+              genesisTimestamp: genesisTimestamp,
+            }),
+            '<',
+            sql<Date>`${eb.ref('wd.window_start')} + ${castToInterval(`1 ${windowSize}`)}`,
+          ),
+          eb.or([
+            eb('da.ended_at_epoch', 'is', null),
+            eb(
+              filecoinBlockNumberToTimestamp({
+                blockNumber: eb.ref('da.ended_at_epoch'),
+                genesisTimestamp: genesisTimestamp,
+              }),
+              '>=',
+              eb.ref('wd.window_start'),
+            ),
+          ]),
+        ]),
+      ),
+    )
+    .select((eb) => [
+      'wd.window_start',
+      eb.fn.count('da.client').distinct().as('active_clients_count'),
+    ])
+    .groupBy('wd.window_start');
+
   return qb
     .with('wd', windowDatesCTE)
     .with('nc', newClientsCTE)
     .with('nds', newDatasetsCTE)
+    .with('ac', activeClientsCTE)
     .selectFrom('wd')
     .leftJoin('nc', 'nc.window_start', 'wd.window_start')
     .leftJoin('nds', 'nds.window_start', 'wd.window_start')
+    .leftJoin('ac', 'ac.window_start', 'wd.window_start')
     .select((eb) => [
       'wd.window_start',
       eb.fn.coalesce('nc.new_clients_count', eb.val(0)).as('new_clients_count'),
+      eb.fn
+        .coalesce('ac.active_clients_count', eb.val(0))
+        .as('active_clients_count'),
+      eb.fn
+        .coalesce('nds.new_datasets_count', eb.val(0))
+        .as('new_datasets_count'),
       eb.fn
         .sum(eb.fn.coalesce('nc.new_clients_count', eb.val(0)))
         .over((eb) => eb.orderBy('wd.window_start'))

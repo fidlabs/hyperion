@@ -63,6 +63,25 @@ export class ClientsHistoryEntry {
   totalClientsCount: ServiceTypeValue;
 
   @ApiProperty({
+    description: `Count of clients with at least one deal active in the
+      window. Deal is active from reaching ACTIVE state until reaching
+      FINALIZED, EXPIRED or EARLY_TERMINATED state.`,
+  })
+  activeClientsCount: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Count of datasets first proposed in the window. Dataset is a
+      unique pair of client and deal manifest hash, deals in any state are
+      counted.`,
+  })
+  newDatasetsCount: ServiceTypeValue;
+
+  @ApiProperty({
+    description: 'Count of datasets proposed up to the window end',
+  })
+  totalDatasetsCount: ServiceTypeValue;
+
+  @ApiProperty({
     description: `Average count of datasets per client up to the window end.
       Dataset is a unique pair of client and deal manifest hash, deals in any
       state are counted. Null when there are no clients yet.`,

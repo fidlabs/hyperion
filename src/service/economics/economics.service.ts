@@ -16,6 +16,7 @@ import {
   EconomicsServiceRevenueHistoryEntry,
   EconomicsServiceToken,
   EconomicsServiceType,
+  EconomicsServiceVolumeHistoryEntry,
 } from './types.economics';
 
 @Injectable()
@@ -49,6 +50,31 @@ export class EconomicsService {
         revenue: {
           total: entry.revenue,
           fcss: entry.revenue,
+          fwss: null,
+        },
+      };
+    });
+  }
+
+  public async getVolumeHistory(
+    service: EconomicsServiceType | 'all',
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<EconomicsServiceVolumeHistoryEntry[]> {
+    const fcss =
+      service !== 'fwss'
+        ? await this.poRepService.getStablecoinVolumeHistory(
+            periodStart,
+            windowSize,
+          )
+        : [];
+
+    return fcss.map((entry) => {
+      return {
+        date: entry.date,
+        stablecoinVolumeUSD: {
+          total: entry.stablecoinVolumeUSD,
+          fcss: entry.stablecoinVolumeUSD,
           fwss: null,
         },
       };
