@@ -1,4 +1,4 @@
-import { AliasableExpression, sql } from 'kysely';
+import { AliasableExpression } from 'kysely';
 import { QueryBuilder } from '../query-builder';
 import { filecoinBlockNumberToTimestamp } from './helpers/filecoin-block-number-to-timestamp.helper';
 import { createPoRepOnboardedDealsQuery } from './po-rep-onboarded-deals.query';
@@ -16,7 +16,6 @@ export interface PoRepProvidersLeaderboardQueryParameters {
   genesisTimestamp: number | bigint;
   stablecoins: { address: string; decimals: number }[];
   sortBy: PoRepProvidersLeaderboardSortField;
-  limit?: number;
 }
 
 const sortColumns = {
@@ -35,7 +34,6 @@ export function createPoRepProvidersLeaderboardQuery(
     genesisTimestamp,
     stablecoins,
     sortBy,
-    limit,
   }: PoRepProvidersLeaderboardQueryParameters,
 ) {
   return qb
@@ -78,11 +76,19 @@ export function createPoRepProvidersLeaderboardQuery(
           return [
             'pte.provider_id',
             earningsUSD.as('earnings_usd'),
-            sql<
-              { token_address: string; net_amount: string }[]
-            >`json_agg(json_build_object('token_address', ${eb.ref('pte.token_address')}, 'net_amount', ${eb.ref('pte.net_amount')}::text))`.as(
-              'earnings_by_token',
-            ),
+            eb.fn
+              .jsonAgg(
+                eb.fn<{ token_address: string; net_amount: string }>(
+                  'json_build_object',
+                  [
+                    eb.cast(eb.val('token_address'), 'text'),
+                    'pte.token_address',
+                    eb.cast(eb.val('net_amount'), 'text'),
+                    eb.cast('pte.net_amount', 'text'),
+                  ],
+                ),
+              )
+              .as('earnings_by_token'),
           ];
         })
         .groupBy('pte.provider_id'),
@@ -107,10 +113,18 @@ export function createPoRepProvidersLeaderboardQuery(
           'od.required_latency_ms',
           onboardedAt.as('onboarded_at'),
           endedAt.as('ended_at'),
-          sql<Date>`greatest(${periodStart}::timestamptz, ${onboardedAt})`.as(
-            'from',
-          ),
-          sql<Date>`least(${periodEnd}::timestamptz, ${endedAt})`.as('to'),
+          eb
+            .fn<Date>('greatest', [
+              eb.cast(eb.val(periodStart), 'timestamptz'),
+              onboardedAt,
+            ])
+            .as('from'),
+          eb
+            .fn<Date>('least', [
+              eb.cast(eb.val(periodEnd), 'timestamptz'),
+              endedAt,
+            ])
+            .as('to'),
         ];
       }),
     )
@@ -124,27 +138,59 @@ export function createPoRepProvidersLeaderboardQuery(
             .onRef('m.testedAt', '<=', 'pd.to'),
         )
         .select((eb) => {
-          const missingBmsSliResult = sql<
-            boolean | null
-          >`case ${eb.ref('m.bmsFailureAttribution')} when 'provider' then false when 'infrastructure' then true end`;
-          const requiredBandwidthMbps = sql<string>`${eb.ref('pd.required_bandwidth_bytes_per_second')}::numeric / 125000`;
-          const retrievabilityMet = sql<
-            boolean | null
-          >`${eb.ref('pd.required_retrievability_bps')} <= 0 or ${eb.ref('m.retrievabilityBps')} >= ${eb.ref('pd.required_retrievability_bps')}`;
-          const bandwidthMet = sql<
-            boolean | null
-          >`${requiredBandwidthMbps} <= 0 or (case when ${eb.ref('m.bandwidthMbps')} is null then ${missingBmsSliResult} else ${eb.ref('m.bandwidthMbps')} >= ${requiredBandwidthMbps} end)`;
-          const latencyMet = sql<
-            boolean | null
-          >`${eb.ref('pd.required_latency_ms')} <= 0 or (case when ${eb.ref('m.latencyMs')} is null then ${missingBmsSliResult} else ${eb.ref('m.latencyMs')} <= ${eb.ref('pd.required_latency_ms')} end)`;
-          const measurementResult = sql<
-            boolean | null
-          >`case when ${eb.ref('m.id')} is null then null when ${eb.ref('m.measurementState')} = 'failed' then false else (${retrievabilityMet}) and (${bandwidthMet}) and (${latencyMet}) end`;
+          const missingBmsSliResult = eb
+            .case('m.bmsFailureAttribution')
+            .when('provider')
+            .then(eb.lit(false))
+            .when('infrastructure')
+            .then(eb.lit(true))
+            .end();
+          const requiredBandwidthMbps = eb(
+            eb.cast('pd.required_bandwidth_bytes_per_second', 'numeric'),
+            '/',
+            eb.lit(125000),
+          ).$castTo<number>();
+          const retrievabilityMet = eb.or([
+            eb('pd.required_retrievability_bps', '<=', eb.lit(0)),
+            eb(
+              'm.retrievabilityBps',
+              '>=',
+              eb.ref('pd.required_retrievability_bps'),
+            ),
+          ]);
+          const bandwidthMet = eb.or([
+            eb(requiredBandwidthMbps, '<=', eb.lit(0)),
+            eb
+              .case()
+              .when('m.bandwidthMbps', 'is', null)
+              .then(missingBmsSliResult)
+              .else(eb('m.bandwidthMbps', '>=', requiredBandwidthMbps))
+              .end(),
+          ]);
+          const latencyMet = eb.or([
+            eb('pd.required_latency_ms', '<=', eb.lit(0)),
+            eb
+              .case()
+              .when('m.latencyMs', 'is', null)
+              .then(missingBmsSliResult)
+              .else(eb('m.latencyMs', '<=', eb.ref('pd.required_latency_ms')))
+              .end(),
+          ]);
+          const measurementResult = eb
+            .case()
+            .when('m.id', 'is', null)
+            .then(eb.lit(null))
+            .when('m.measurementState', '=', 'failed')
+            .then(eb.lit(false))
+            .else(eb.and([retrievabilityMet, bandwidthMet, latencyMet]))
+            .end();
 
           return [
             'pd.deal_id',
             'pd.provider_id',
-            sql<string | null>`avg((${measurementResult})::int)`.as('sla'),
+            eb.fn
+              .avg<string | null>(eb.cast(measurementResult, 'integer'))
+              .as('sla'),
           ];
         })
         .where('pd.onboarded_at', '<', periodEnd)
@@ -175,11 +221,14 @@ export function createPoRepProvidersLeaderboardQuery(
             .coalesce('pe.provider_id', 'ps.provider_id')
             .$notNull()
             .as('provider_id'),
-          eb.fn.coalesce('pe.earnings_usd', sql<string>`0`).as('earnings_usd'),
+          eb.fn.coalesce('pe.earnings_usd', eb.val('0')).as('earnings_usd'),
           eb.fn
             .coalesce(
               'pe.earnings_by_token',
-              sql<{ token_address: string; net_amount: string }[]>`'[]'::json`,
+              eb.cast<{ token_address: string; net_amount: string }[]>(
+                eb.val('[]'),
+                'json',
+              ),
             )
             .as('earnings_by_token'),
           'ps.average_sla',
@@ -193,11 +242,10 @@ export function createPoRepProvidersLeaderboardQuery(
       'l.earnings_by_token',
       'l.average_sla',
       eb.fn
-        .coalesce('p.onboarded_datasets_count', sql<string>`0`)
+        .coalesce('p.onboarded_datasets_count', eb.val('0'))
         .as('onboarded_datasets_count'),
     ])
     .orderBy(sortColumns[sortBy], (ob) => ob.desc().nullsLast())
     .orderBy('earnings_usd', 'desc')
-    .orderBy('provider_id', 'asc')
-    .$if(limit !== undefined, (query) => query.limit(limit!));
+    .orderBy('provider_id', 'asc');
 }

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { IsIn, IsOptional } from 'class-validator';
 import {
+  PaginationMetadata,
   PaginationParameters,
   PoRepHistoryParameters,
   TokenAmount,
@@ -129,7 +130,7 @@ export type LeaderboardSortField = (typeof leaderboardSortFields)[number];
 
 export class GetStorageProvidersLeaderboardRequest extends IntersectionType(
   StorageProvidersEarningsAgainstSlaRequest,
-  PickType(PaginationParameters, ['limit']),
+  PaginationParameters,
 ) {
   @ApiPropertyOptional({
     description: `Field providers are ranked by, in descending order,
@@ -165,6 +166,12 @@ export class GetStorageProvidersLeaderboardResponse extends OmitType(
     isArray: true,
   })
   providers: StorageProviderLeaderboardEntry[];
+
+  @ApiProperty({
+    description: 'Pagination metadata',
+    type: PaginationMetadata,
+  })
+  pagination: PaginationMetadata;
 }
 
 export class StorageProvidersSlaHistoryEntry {

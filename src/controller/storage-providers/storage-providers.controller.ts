@@ -211,6 +211,7 @@ export class StorageProvidersController extends ControllerBase {
       service = 'all',
       sortBy = 'earnings',
       limit,
+      page = 1,
     }: GetStorageProvidersLeaderboardRequest,
   ): Promise<GetStorageProvidersLeaderboardResponse> {
     this.validateServiceImplemented(service);
@@ -219,7 +220,7 @@ export class StorageProvidersController extends ControllerBase {
     const fcss = await this.poRepService.getProvidersLeaderboard(
       { start: currentPeriod.start, end: currentPeriod.end },
       sortBy,
-      limit,
+      { limit: limit, page: page },
     );
 
     return {
@@ -230,8 +231,9 @@ export class StorageProvidersController extends ControllerBase {
       providers: fcss.providers.map((provider, index) => ({
         ...provider,
         service: 'fcss',
-        rank: index + 1,
+        rank: (limit ? (page - 1) * limit : 0) + index + 1,
       })),
+      pagination: fcss.pagination,
     };
   }
 

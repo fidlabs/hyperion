@@ -77,6 +77,8 @@ import {
   GetProviderEconomicsStatisticsResponse,
   PoRepProvidersEarningsAgainstSla,
   PoRepStablecoinVolumeHistoryEntry,
+  PaginationMetadata,
+  PaginationParameters,
   PoRepProvidersHistoryEntry,
   PoRepProvidersStatistics,
   PoRepProviderStatus,
@@ -645,8 +647,10 @@ export class PoRepService {
   public async getProvidersLeaderboard(
     period: { start: DateTime; end: DateTime },
     sortBy: PoRepProvidersLeaderboardSortField,
-    limit?: number,
-  ): Promise<PoRepProvidersEarningsAgainstSla> {
+    { limit, page = 1 }: PaginationParameters,
+  ): Promise<
+    PoRepProvidersEarningsAgainstSla & { pagination: PaginationMetadata }
+  > {
     const tokensResults = await this.queryBuilder
       .selectFrom('filecoin_pay_rail as r')
       .innerJoin('po_rep_deal as d', 'd.railId', 'r.railId')
@@ -657,7 +661,7 @@ export class PoRepService {
     const tokensDetails =
       await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
-    const results = await createPoRepProvidersLeaderboardQuery(
+    const leaderboardQuery = createPoRepProvidersLeaderboardQuery(
       this.queryBuilder,
       {
         periodStart: period.start.toJSDate(),
@@ -678,9 +682,20 @@ export class PoRepService {
             decimals: tokensDetails.get(token).tokenDecimals,
           })),
         sortBy: sortBy,
-        limit: limit,
       },
-    ).execute();
+    );
+    const [results, countResult] = await Promise.all([
+      leaderboardQuery
+        .$if(limit !== undefined, (query) =>
+          query.limit(limit!).offset((page - 1) * limit!),
+        )
+        .execute(),
+      this.queryBuilder
+        .selectFrom(leaderboardQuery.as('leaderboard'))
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .executeTakeFirstOrThrow(),
+    ]);
+    const totalCount = stringToNumber(countResult.count) ?? 0;
 
     return {
       slaTarget: this.getSlaTarget(),
@@ -697,6 +712,11 @@ export class PoRepService {
         onboardedDatasetsCount:
           stringToNumber(result.onboarded_datasets_count) ?? 0,
       })),
+      pagination: {
+        page: page,
+        pagesCount: limit ? Math.ceil(totalCount / limit) : 1,
+        totalCount: totalCount,
+      },
     };
   }
 
