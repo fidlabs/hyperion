@@ -739,6 +739,7 @@ export interface PoRepClientsRevenueConcentrationHistoryEntry {
 export interface PoRepRevenueHistoryEntry {
   date: string;
   revenue: string;
+  cumulativeRevenue: string;
 }
 
 export interface PoRepFeeShareHistoryEntry {
