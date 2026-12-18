@@ -6,7 +6,6 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { orderBy } from 'lodash';
 import { PoRepService } from 'src/service/po-rep/po-rep.service';
 import {
   ControllerBase,
@@ -18,7 +17,6 @@ import {
   StorageProvidersEarningsAgainstSlaRequest,
   GetStorageProvidersHistoryResponse,
   GetStorageProvidersHistoryRequest,
-  StorageProviderEarningsAgainstSla,
   GetStorageProvidersLeaderboardResponse,
   GetStorageProvidersLeaderboardRequest,
   StorageProvidersPeriodStatistics,
@@ -215,29 +213,25 @@ export class StorageProvidersController extends ControllerBase {
       limit,
     }: GetStorageProvidersLeaderboardRequest,
   ): Promise<GetStorageProvidersLeaderboardResponse> {
-    const { providers, ...rest } = await this.getEarningsAgainstSla({
-      service,
-    });
-    const sortValues: Record<
-      GetStorageProvidersLeaderboardResponse['sortBy'],
-      (provider: StorageProviderEarningsAgainstSla) => number
-    > = {
-      earnings: (provider) => provider.stablecoinEarningsUSD,
-      sla: (provider) => provider.averageSla ?? -1,
-      datasets: (provider) => provider.onboardedDatasetsCount,
-    };
-    const rankedProviders = orderBy(
-      providers,
-      [sortValues[sortBy], sortValues.earnings, 'providerId'],
-      ['desc', 'desc', 'asc'],
+    this.validateServiceImplemented(service);
+
+    const currentPeriod = this.getStatisticsPeriods('30d').current;
+    const fcss = await this.poRepService.getProvidersLeaderboard(
+      { start: currentPeriod.start, end: currentPeriod.end },
+      sortBy,
+      limit,
     );
 
     return {
-      ...rest,
+      periodStart: currentPeriod.start.toJSDate(),
+      periodEnd: currentPeriod.end.toJSDate(),
+      slaTarget: this.fcssOnlyWithoutTotal(fcss.slaTarget),
       sortBy: sortBy,
-      providers: rankedProviders
-        .slice(0, limit)
-        .map((provider, index) => ({ ...provider, rank: index + 1 })),
+      providers: fcss.providers.map((provider, index) => ({
+        ...provider,
+        service: 'fcss',
+        rank: index + 1,
+      })),
     };
   }
 

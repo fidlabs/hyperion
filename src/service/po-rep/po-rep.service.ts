@@ -9,6 +9,10 @@ import { createPoRepDealsPaymentsHistoryQuery } from 'src/db/queries/po-rep-deal
 import { createPoRepDealsValueHistoryQuery } from 'src/db/queries/po-rep-deals-value-history.query';
 import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
 import { createPoRepProvidersQuery } from 'src/db/queries/po-rep-providers.query';
+import {
+  createPoRepProvidersLeaderboardQuery,
+  PoRepProvidersLeaderboardSortField,
+} from 'src/db/queries/po-rep-providers-leaderboard.query';
 import { createPoRepOnboardedDataHistoryQuery } from 'src/db/queries/po-rep-onboarded-data-history.query';
 import { createPoRepOnboardedDealsQuery } from 'src/db/queries/po-rep-onboarded-deals.query';
 import { createPoRepProviderEconomicsStatisticsQuery } from 'src/db/queries/po-rep-provider-economics-statistics.query';
@@ -647,6 +651,65 @@ export class PoRepService {
           onboardedDatasetsCount: providersDatasetsCounts.get(providerId) ?? 0,
         };
       }),
+    };
+  }
+
+  public async getProvidersLeaderboard(
+    period: { start: DateTime; end: DateTime },
+    sortBy: PoRepProvidersLeaderboardSortField,
+    limit?: number,
+  ): Promise<PoRepProvidersEarningsAgainstSla> {
+    const tokensResults = await this.queryBuilder
+      .selectFrom('filecoin_pay_rail as r')
+      .innerJoin('po_rep_deal as d', 'd.railId', 'r.railId')
+      .select('r.token')
+      .distinct()
+      .execute();
+    const uniqueTokens = tokensResults.map((result) => result.token);
+    const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
+      this.tokenInfoService.getTokensDetails(uniqueTokens),
+      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
+    ]);
+
+    const results = await createPoRepProvidersLeaderboardQuery(
+      this.queryBuilder,
+      {
+        periodStart: period.start.toJSDate(),
+        periodEnd: period.end.toJSDate(),
+        periodStartEpoch: dateToFilecoinBlockHeight(period.start.toJSDate(), {
+          testnet: this.isTestnet(),
+        }),
+        periodEndEpoch: dateToFilecoinBlockHeight(period.end.toJSDate(), {
+          testnet: this.isTestnet(),
+        }),
+        genesisTimestamp: getFilecoinGenesisTimestamp({
+          testnet: this.isTestnet(),
+        }),
+        tokens: uniqueTokens.map((token) => ({
+          address: token,
+          decimals: tokensDetails.get(token).tokenDecimals,
+          exchangeRateUSD: tokensExchangeRatesUSD.get(token),
+        })),
+        sortBy: sortBy,
+        limit: limit,
+      },
+    ).execute();
+
+    return {
+      slaTarget: this.getSlaTarget(),
+      providers: results.map((result) => ({
+        providerId: F0Id.from(result.provider_id).toString(),
+        stablecoinEarningsUSD: stringToNumber(result.earnings_usd) ?? 0,
+        earningsByToken: result.earnings_by_token.map((item) =>
+          this.toTokenAmount(
+            tokensDetails.get(item.token_address),
+            item.net_amount,
+          ),
+        ),
+        averageSla: stringToNumber(result.average_sla),
+        onboardedDatasetsCount:
+          stringToNumber(result.onboarded_datasets_count) ?? 0,
+      })),
     };
   }
 
