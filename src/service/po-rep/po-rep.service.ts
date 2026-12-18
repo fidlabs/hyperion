@@ -666,10 +666,8 @@ export class PoRepService {
       .distinct()
       .execute();
     const uniqueTokens = tokensResults.map((result) => result.token);
-    const [tokensDetails, tokensExchangeRatesUSD] = await Promise.all([
-      this.tokenInfoService.getTokensDetails(uniqueTokens),
-      this.priceOracle.getTokensExchangeRatesUSD(uniqueTokens),
-    ]);
+    const tokensDetails =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
 
     const results = await createPoRepProvidersLeaderboardQuery(
       this.queryBuilder,
@@ -685,11 +683,12 @@ export class PoRepService {
         genesisTimestamp: getFilecoinGenesisTimestamp({
           testnet: this.isTestnet(),
         }),
-        tokens: uniqueTokens.map((token) => ({
-          address: token,
-          decimals: tokensDetails.get(token).tokenDecimals,
-          exchangeRateUSD: tokensExchangeRatesUSD.get(token),
-        })),
+        stablecoins: uniqueTokens
+          .filter((token) => this.priceOracle.isUsdStablecoin(token))
+          .map((token) => ({
+            address: token,
+            decimals: tokensDetails.get(token).tokenDecimals,
+          })),
         sortBy: sortBy,
         limit: limit,
       },

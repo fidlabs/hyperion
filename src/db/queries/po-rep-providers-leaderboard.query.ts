@@ -1,4 +1,4 @@
-import { sql } from 'kysely';
+import { AliasableExpression, sql } from 'kysely';
 import { QueryBuilder } from '../query-builder';
 import { filecoinBlockNumberToTimestamp } from './helpers/filecoin-block-number-to-timestamp.helper';
 import { createPoRepOnboardedDealsQuery } from './po-rep-onboarded-deals.query';
@@ -14,7 +14,7 @@ export interface PoRepProvidersLeaderboardQueryParameters {
   periodStartEpoch: number;
   periodEndEpoch: number;
   genesisTimestamp: number | bigint;
-  tokens: { address: string; decimals: number; exchangeRateUSD: number }[];
+  stablecoins: { address: string; decimals: number }[];
   sortBy: PoRepProvidersLeaderboardSortField;
   limit?: number;
 }
@@ -33,25 +33,12 @@ export function createPoRepProvidersLeaderboardQuery(
     periodStartEpoch,
     periodEndEpoch,
     genesisTimestamp,
-    tokens,
+    stablecoins,
     sortBy,
     limit,
   }: PoRepProvidersLeaderboardQueryParameters,
 ) {
   return qb
-    .with('token_rate', (db) =>
-      db.selectNoFrom([
-        sql<string>`unnest(${tokens.map((token) => token.address)}::text[])`.as(
-          'token_address',
-        ),
-        sql<number>`unnest(${tokens.map((token) => token.decimals)}::int[])`.as(
-          'decimals',
-        ),
-        sql<string>`unnest(${tokens.map((token) => token.exchangeRateUSD)}::numeric[])`.as(
-          'exchange_rate_usd',
-        ),
-      ]),
-    )
     .with('provider_token_earnings', () =>
       createPoRepProvidersEarningsQuery(qb, {
         periodStartEpoch,
@@ -61,18 +48,43 @@ export function createPoRepProvidersLeaderboardQuery(
     .with('provider_earnings', (db) =>
       db
         .selectFrom('provider_token_earnings as pte')
-        .innerJoin('token_rate as tr', 'tr.token_address', 'pte.token_address')
-        .select((eb) => [
-          'pte.provider_id',
-          sql<string>`round(sum(${eb.ref('pte.net_amount')} / power(10::numeric, ${eb.ref('tr.decimals')}) * ${eb.ref('tr.exchange_rate_usd')}), 2)`.as(
-            'earnings_usd',
-          ),
-          sql<
-            { token_address: string; net_amount: string }[]
-          >`json_agg(json_build_object('token_address', ${eb.ref('pte.token_address')}, 'net_amount', ${eb.ref('pte.net_amount')}::text))`.as(
-            'earnings_by_token',
-          ),
-        ])
+        .select((eb) => {
+          const numeric = (value: string) =>
+            eb.cast<string>(eb.val(value), 'numeric');
+          const tokenUnit = (decimals: number) =>
+            numeric((10n ** BigInt(decimals)).toString());
+          const [first, ...rest] = stablecoins;
+          let earningsUSD: AliasableExpression<string> = numeric('0');
+
+          if (first !== undefined) {
+            let unit = eb
+              .case()
+              .when('pte.token_address', '=', first.address)
+              .then(tokenUnit(first.decimals));
+            for (const stablecoin of rest) {
+              unit = unit
+                .when('pte.token_address', '=', stablecoin.address)
+                .then(tokenUnit(stablecoin.decimals));
+            }
+            earningsUSD = eb.fn.coalesce(
+              eb.fn<string>('round', [
+                eb.fn.sum(eb('pte.net_amount', '/', unit.end())),
+                eb.lit(2),
+              ]),
+              eb.val('0'),
+            );
+          }
+
+          return [
+            'pte.provider_id',
+            earningsUSD.as('earnings_usd'),
+            sql<
+              { token_address: string; net_amount: string }[]
+            >`json_agg(json_build_object('token_address', ${eb.ref('pte.token_address')}, 'net_amount', ${eb.ref('pte.net_amount')}::text))`.as(
+              'earnings_by_token',
+            ),
+          ];
+        })
         .groupBy('pte.provider_id'),
     )
     .with('onboarded_deal', () => createPoRepOnboardedDealsQuery(qb))

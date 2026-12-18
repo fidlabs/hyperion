@@ -9,8 +9,12 @@ const USD_STABLECOIN_ADDRESSES = new Set([
 
 @Injectable()
 export class PoRepPriceOracleService {
+  public isUsdStablecoin(tokenAddress: string): boolean {
+    return USD_STABLECOIN_ADDRESSES.has(getAddress(tokenAddress));
+  }
+
   public async getTokenExchangeRateUSD(tokenAddress: string): Promise<number> {
-    return USD_STABLECOIN_ADDRESSES.has(getAddress(tokenAddress)) ? 1 : 0;
+    return this.isUsdStablecoin(tokenAddress) ? 1 : 0;
   }
 
   public async getTokensExchangeRatesUSD<T extends string>(
