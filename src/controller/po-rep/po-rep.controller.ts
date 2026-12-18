@@ -212,7 +212,7 @@ export class PoRepController extends ControllerBase {
       'starting from the period start',
   })
   @ApiOkResponse({
-    type: [GetClientSlaHistoryResponse],
+    type: GetClientSlaHistoryResponse,
   })
   @ApiBadRequestResponse({
     description: 'Invalid client address or query parameters',
@@ -224,7 +224,7 @@ export class PoRepController extends ControllerBase {
     @Param() query: GetPoRepClientRequest,
     @Query()
     { period = '30d', windowSize = 'day' }: PoRepClientHistoryRequest,
-  ): Promise<GetClientSlaHistoryResponse[]> {
+  ): Promise<GetClientSlaHistoryResponse> {
     const history = await this.poRepService.getClientSlaHistory(
       query.clientAddress,
       this.getStatisticsPeriods(period).current.start,

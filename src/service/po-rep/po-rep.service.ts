@@ -1352,7 +1352,7 @@ export class PoRepService {
     clientAddress: string,
     periodStart: DateTime | null,
     windowSize: PoRepHistoryParameters['windowSize'],
-  ): Promise<GetClientSlaHistoryResponse[] | null> {
+  ): Promise<GetClientSlaHistoryResponse | null> {
     const address = getAddress(clientAddress);
 
     if (!(await this.clientExists(address))) {
@@ -1367,7 +1367,7 @@ export class PoRepService {
       periodStart,
     );
 
-    return history.map(({ date, dealsCompliance }) => {
+    const data = history.map(({ date, dealsCompliance }) => {
       const dealsSla = dealsCompliance
         .map((item) => item.sla)
         .filter((sla) => sla !== null);
@@ -1378,7 +1378,6 @@ export class PoRepService {
       return {
         date: date,
         averageSla: this.getAverageSla(dealsCompliance),
-        slaTarget: slaTarget,
         dealsBelowTargetCount: dealsBelowTargetCount,
         dealsBelowTargetPercentage: safeDiv(
           dealsBelowTargetCount,
@@ -1387,6 +1386,11 @@ export class PoRepService {
         ),
       };
     });
+
+    return {
+      slaTarget: slaTarget,
+      data: data,
+    };
   }
 
   public async getClientDealsSla(

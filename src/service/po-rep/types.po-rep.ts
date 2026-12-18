@@ -1160,7 +1160,7 @@ export class GetPoRepClientResponse {
   }
 }
 
-export class GetClientSlaHistoryResponse {
+export class ClientSlaHistoryEntry {
   @ApiProperty({
     description: 'Window start ISO date (UTC)',
   })
@@ -1176,11 +1176,6 @@ export class GetClientSlaHistoryResponse {
   averageSla: number | null;
 
   @ApiProperty({
-    description: 'SLA target that client deals SLA is compared against',
-  })
-  slaTarget: number;
-
-  @ApiProperty({
     description: `Count of client deals with SLA below the target in the
       window. Deals without measurements in the window are not included.`,
   })
@@ -1194,6 +1189,19 @@ export class GetClientSlaHistoryResponse {
     nullable: true,
   })
   dealsBelowTargetPercentage: number | null;
+}
+
+export class GetClientSlaHistoryResponse {
+  @ApiProperty({
+    description: 'SLA target that client deals SLA is compared against',
+  })
+  slaTarget: number;
+
+  @ApiProperty({
+    description: 'SLA history entries, one per window',
+    type: [ClientSlaHistoryEntry],
+  })
+  data: ClientSlaHistoryEntry[];
 }
 
 export class ClientDealsSlaDeal {
