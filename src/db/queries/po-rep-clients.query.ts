@@ -122,6 +122,84 @@ export function createPoRepClientDealsHistoryQuery(
     .orderBy('wd.window_start');
 }
 
+export function createPoRepClientDatasetsHistoryQuery(
+  qb: QueryBuilder,
+  {
+    clientAddress,
+    genesisTimestamp,
+    windowSize,
+    periodStart,
+  }: CreatePoRepClientDealsHistoryQueryParameters,
+) {
+  const datasetsFirstDealCTE = qb
+    .selectFrom('po_rep_deal')
+    .select((eb) => [eb.fn.min('proposedAtBlock').as('first_deal_epoch')])
+    .where('client', '=', clientAddress)
+    .groupBy('manifestHash');
+
+  const boundsCTE = qb
+    .with('dfd', datasetsFirstDealCTE)
+    .selectFrom('dfd')
+    .select((eb) => [
+      truncateToWindowSize(
+        eb.fn<Date>('least', [
+          filecoinBlockNumberToTimestamp({
+            blockNumber: eb.fn.min('dfd.first_deal_epoch'),
+            genesisTimestamp: genesisTimestamp,
+          }),
+          eb.val(periodStart),
+        ]),
+        windowSize,
+      ).as('start_window'),
+      truncateToWindowSize(eb.fn<Date>('now'), windowSize).as('end_window'),
+    ]);
+
+  const windowDatesCTE = qb
+    .with('bounds', boundsCTE)
+    .selectFrom('bounds')
+    .select((eb) => [
+      eb
+        .fn<Date>('generate_series', [
+          'bounds.start_window',
+          'bounds.end_window',
+          castToInterval(`1 ${windowSize}`),
+        ])
+        .as('window_start'),
+    ]);
+
+  const newDatasetsCTE = qb
+    .with('dfd', datasetsFirstDealCTE)
+    .selectFrom('dfd')
+    .select((eb) => [
+      truncateToWindowSize(
+        filecoinBlockNumberToTimestamp({
+          blockNumber: eb.ref('dfd.first_deal_epoch'),
+          genesisTimestamp: genesisTimestamp,
+        }),
+        windowSize,
+      ).as('window_start'),
+      eb.fn.countAll().as('new_datasets_count'),
+    ])
+    .groupBy('window_start');
+
+  return qb
+    .with('wd', windowDatesCTE)
+    .with('nds', newDatasetsCTE)
+    .selectFrom('wd')
+    .leftJoin('nds', 'nds.window_start', 'wd.window_start')
+    .select((eb) => [
+      'wd.window_start',
+      eb.fn
+        .coalesce('nds.new_datasets_count', eb.val(0))
+        .as('new_datasets_count'),
+      eb.fn
+        .sum(eb.fn.coalesce('nds.new_datasets_count', eb.val(0)))
+        .over((eb) => eb.orderBy('wd.window_start'))
+        .as('total_datasets_count'),
+    ])
+    .orderBy('wd.window_start');
+}
+
 export function createPoRepClientsHistoryQuery(
   qb: QueryBuilder,
   {
