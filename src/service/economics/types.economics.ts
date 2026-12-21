@@ -2,6 +2,7 @@ import {
   DealRailState,
   PaginationMetadata,
   PaginationParameters,
+  TokenAmount,
 } from '../po-rep/types.po-rep';
 
 export type EconomicsServiceType = 'fcss' | 'fwss';
@@ -15,6 +16,26 @@ export interface EconomicsServiceAmount {
 export interface EconomicsServiceSplitValue {
   fcss: number | null;
   fwss: number | null;
+}
+
+export type EconomicsServiceValue = EconomicsServiceSplitValue & {
+  total: number | null;
+};
+
+export interface EconomicsServiceAmountByToken {
+  total: TokenAmount[];
+  fcss: TokenAmount[];
+  fwss: TokenAmount[] | null;
+}
+
+export interface EconomicsServiceStatistics {
+  totalRailsCount: EconomicsServiceValue;
+  activeRailsCount: EconomicsServiceValue;
+  stablecoinPredictedRevenueUSD: EconomicsServiceValue;
+  predictedRevenueByToken: EconomicsServiceAmountByToken;
+  stablecoinSettledUSD: EconomicsServiceValue;
+  settledByToken: EconomicsServiceAmountByToken;
+  lastSettlementAt: Date | null;
 }
 
 export interface EconomicsServiceRevenueHistoryEntry {

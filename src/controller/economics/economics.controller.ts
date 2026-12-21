@@ -8,14 +8,20 @@ import {
 } from '@nestjs/swagger';
 import { EconomicsService } from 'src/service/economics/economics.service';
 import { getAddress } from 'viem';
-import { ControllerBase } from '../base/controller-base';
+import {
+  ControllerBase,
+  StatisticsPeriodBoundaries,
+} from '../base/controller-base';
+import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
 import {
   EconomicsFeeShareHistoryEntry,
   EconomicsHistoryRequest,
+  EconomicsPeriodStatistics,
   EconomicsRails,
   EconomicsRailsRequest,
   EconomicsRevenueHistoryEntry,
   EconomicsToken,
+  GetEconomicsStatisticsResponse,
   GetVolumeHistoryRequest,
   GetVolumeHistoryResponse,
 } from './types.economics';
@@ -28,6 +34,42 @@ export class EconomicsController extends ControllerBase {
     private readonly economicsService: EconomicsService,
   ) {
     super();
+  }
+
+  @Get('/statistics')
+  @ApiOperation({
+    summary:
+      'Get economics statistics for a period, with values of the previous period for comparison',
+  })
+  @ApiOkResponse({
+    type: GetEconomicsStatisticsResponse,
+  })
+  @ApiBadRequestResponse({
+    description: 'Query parameters validation error',
+  })
+  @ApiNotImplementedResponse({
+    description: 'Statistics for FWSS are not implemented yet',
+  })
+  public async getStatistics(
+    @Query()
+    { period = '30d', service = 'all' }: GetStorageProvidersStatisticsRequest,
+  ): Promise<GetEconomicsStatisticsResponse> {
+    this.validateServiceImplemented(service);
+
+    const periods = this.getStatisticsPeriods(period);
+    const [current, previous] = await Promise.all([
+      this.getPeriodStatistics(periods.current),
+      periods.previous !== null
+        ? this.getPeriodStatistics(periods.previous)
+        : null,
+    ]);
+
+    return {
+      period: period,
+      service: service,
+      current: current,
+      previous: previous,
+    };
   }
 
   @Get('/revenue-history')
@@ -163,5 +205,17 @@ export class EconomicsController extends ControllerBase {
   })
   public async getTokens(): Promise<EconomicsToken[]> {
     return this.economicsService.getTokens();
+  }
+
+  private async getPeriodStatistics(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<EconomicsPeriodStatistics> {
+    const statistics = await this.economicsService.getStatistics(period);
+
+    return {
+      periodStart: period.start !== null ? period.start.toJSDate() : null,
+      periodEnd: period.end.toJSDate(),
+      ...statistics,
+    };
   }
 }

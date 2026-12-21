@@ -696,6 +696,16 @@ export interface PoRepProvidersStatistics {
   averageSla: number | null;
 }
 
+export interface PoRepEconomicsStatistics {
+  totalRailsCount: number;
+  activeRailsCount: number;
+  stablecoinPredictedRevenueUSD: number;
+  predictedRevenueByToken: TokenAmount[];
+  stablecoinSettledUSD: number;
+  settledByToken: TokenAmount[];
+  lastSettlementAt: Date | null;
+}
+
 export interface PoRepProvidersHistoryEntry {
   date: string;
   newProvidersCount: number;

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { DateTime } from 'luxon';
+import { StatisticsPeriodBoundaries } from 'src/controller/base/controller-base';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
 import { FilecoinPublicClient, RECENT_NODE_CLIENT } from 'src/filecoin-indexer';
@@ -15,6 +16,7 @@ import {
   EconomicsServiceRails,
   EconomicsServiceRailsParameters,
   EconomicsServiceRevenueHistoryEntry,
+  EconomicsServiceStatistics,
   EconomicsServiceToken,
   EconomicsServiceType,
   EconomicsServiceVolumeHistoryEntry,
@@ -29,6 +31,46 @@ export class EconomicsService {
     private readonly poRepService: PoRepService,
     private readonly tokenInfoService: ERC20TokenInfoService,
   ) {}
+
+  public async getStatistics(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<EconomicsServiceStatistics> {
+    const fcss = await this.poRepService.getEconomicsStatistics(period);
+
+    return {
+      totalRailsCount: {
+        total: fcss.totalRailsCount,
+        fcss: fcss.totalRailsCount,
+        fwss: null,
+      },
+      activeRailsCount: {
+        total: fcss.activeRailsCount,
+        fcss: fcss.activeRailsCount,
+        fwss: null,
+      },
+      stablecoinPredictedRevenueUSD: {
+        total: fcss.stablecoinPredictedRevenueUSD,
+        fcss: fcss.stablecoinPredictedRevenueUSD,
+        fwss: null,
+      },
+      predictedRevenueByToken: {
+        total: fcss.predictedRevenueByToken,
+        fcss: fcss.predictedRevenueByToken,
+        fwss: null,
+      },
+      stablecoinSettledUSD: {
+        total: fcss.stablecoinSettledUSD,
+        fcss: fcss.stablecoinSettledUSD,
+        fwss: null,
+      },
+      settledByToken: {
+        total: fcss.settledByToken,
+        fcss: fcss.settledByToken,
+        fwss: null,
+      },
+      lastSettlementAt: fcss.lastSettlementAt,
+    };
+  }
 
   public async getRevenueHistory(
     tokenAddress: string,
