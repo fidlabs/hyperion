@@ -15,6 +15,10 @@ import {
 } from 'src/db/queries/po-rep-providers-leaderboard.query';
 import { createPoRepOnboardedDataHistoryQuery } from 'src/db/queries/po-rep-onboarded-data-history.query';
 import { createPoRepOnboardedDealsQuery } from 'src/db/queries/po-rep-onboarded-deals.query';
+import {
+  createPoRepRailsStatisticsQuery,
+  createPoRepSettlementsStatisticsQuery,
+} from 'src/db/queries/po-rep-economics-statistics.query';
 import { createPoRepProviderEconomicsStatisticsQuery } from 'src/db/queries/po-rep-provider-economics-statistics.query';
 import { createPoRepProviderStorageStatisticsQuery } from 'src/db/queries/po-rep-provider-storage-statistics.query';
 import { F0IdInput } from 'src/utils/validators';
@@ -83,6 +87,7 @@ import {
   PaginationParameters,
   PoRepProvidersHistoryEntry,
   PoRepProvidersStatistics,
+  PoRepEconomicsStatistics,
   PoRepProviderStatus,
   PoRepReturningClientsHistoryEntry,
   PoRepFeeShareHistoryEntry,
@@ -599,6 +604,114 @@ export class PoRepService {
         .toNumber(),
       earningsByToken: earningsByToken,
       averageSla: this.getAverageSla(dealsCompliance),
+    };
+  }
+
+  public async getEconomicsStatistics(
+    period: StatisticsPeriodBoundaries,
+  ): Promise<PoRepEconomicsStatistics> {
+    const periodEndEpoch = dateToFilecoinBlockHeight(period.end.toJSDate(), {
+      testnet: this.isTestnet(),
+    });
+    const periodStartEpoch =
+      period.start !== null
+        ? dateToFilecoinBlockHeight(period.start.toJSDate(), {
+            testnet: this.isTestnet(),
+          })
+        : null;
+
+    const [rails, settlements] = await Promise.all([
+      createPoRepRailsStatisticsQuery(this.queryBuilder, {
+        periodEndEpoch: periodEndEpoch,
+      }).execute(),
+      createPoRepSettlementsStatisticsQuery(this.queryBuilder, {
+        periodStartEpoch: periodStartEpoch,
+        periodEndEpoch: periodEndEpoch,
+      }).execute(),
+    ]);
+
+    const uniqueTokens = uniq([
+      ...rails.map((item) => item.token_address),
+      ...settlements.map((item) => item.token_address),
+    ]);
+    const tokensDetails =
+      await this.tokenInfoService.getTokensDetails(uniqueTokens);
+    const getTokenDetails = (tokenAddress: string) => {
+      const tokenDetails = tokensDetails.get(tokenAddress);
+
+      if (!tokenDetails) {
+        throw new Error(`Info not found for token "${tokenAddress}"`);
+      }
+
+      return tokenDetails;
+    };
+
+    const lastSettlementEpoch = settlements.reduce<bigint | null>(
+      (lastEpoch, item) => {
+        const epoch = BigInt(item.last_settlement_epoch);
+
+        return lastEpoch === null || epoch > lastEpoch ? epoch : lastEpoch;
+      },
+      null,
+    );
+
+    return {
+      totalRailsCount: sumBy(rails, (item) =>
+        stringToNumber(item.total_rails_count.toString()),
+      ),
+      activeRailsCount: sumBy(rails, (item) =>
+        stringToNumber(item.active_rails_count.toString()),
+      ),
+      stablecoinPredictedRevenueUSD: rails
+        .reduce(
+          (totalUSD, item) =>
+            totalUSD.add(
+              this.toStablecoinUSD(
+                getTokenDetails(item.token_address),
+                item.predicted_revenue,
+              ),
+            ),
+          Decimal(0),
+        )
+        .toDecimalPlaces(2)
+        .toNumber(),
+      predictedRevenueByToken: rails.reduce<TokenAmount[]>(
+        (result, item) =>
+          this.sumTokenAmounts(result, [
+            this.toTokenAmount(
+              getTokenDetails(item.token_address),
+              item.predicted_revenue,
+            ),
+          ]),
+        [],
+      ),
+      stablecoinSettledUSD: settlements
+        .reduce(
+          (totalUSD, item) =>
+            totalUSD.add(
+              this.toStablecoinUSD(
+                getTokenDetails(item.token_address),
+                item.total_amount,
+              ),
+            ),
+          Decimal(0),
+        )
+        .toDecimalPlaces(2)
+        .toNumber(),
+      settledByToken: settlements.reduce<TokenAmount[]>(
+        (result, item) =>
+          this.sumTokenAmounts(result, [
+            this.toTokenAmount(
+              getTokenDetails(item.token_address),
+              item.total_amount,
+            ),
+          ]),
+        [],
+      ),
+      lastSettlementAt:
+        lastSettlementEpoch !== null
+          ? this.epochToDate(lastSettlementEpoch)
+          : null,
     };
   }
 

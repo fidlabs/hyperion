@@ -20,7 +20,11 @@ import {
   ServiceType,
   ServiceTypeSplitValue,
   ServiceTypeValue,
+  StatisticsPeriod,
+  serviceTypes,
+  statisticsPeriods,
 } from '../base/types.controller-base';
+import { StorageProvidersEarningsByToken } from '../storage-providers/types.storage-providers';
 
 export class EconomicsHistoryRequest extends IntersectionType(
   GetStorageProvidersStatisticsRequest,
@@ -215,4 +219,94 @@ export class EconomicsToken {
     description: 'ERC20 token decimal places',
   })
   decimals: number;
+}
+
+export class EconomicsPeriodStatistics {
+  @ApiProperty({
+    description: 'ISO Datetime of the period start, null for "all" period',
+    type: Date,
+    nullable: true,
+  })
+  periodStart: Date | null;
+
+  @ApiProperty({
+    description: 'ISO Datetime of the period end',
+  })
+  periodEnd: Date;
+
+  @ApiProperty({
+    description:
+      'Count of Filecoin Pay rails of deals created up to period end',
+  })
+  totalRailsCount: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Count of Filecoin Pay rails of deals active at period end.
+      Rail is active when it was activated and not terminated.`,
+  })
+  activeRailsCount: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Predicted revenue of deals with rails created up to period
+      end, for their whole duration, in USD, summed over USD stablecoins only
+      (USDFC, axlUSDC)`,
+  })
+  stablecoinPredictedRevenueUSD: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Predicted revenue of deals with rails created up to period
+      end, for their whole duration, per service and token`,
+  })
+  predictedRevenueByToken: StorageProvidersEarningsByToken;
+
+  @ApiProperty({
+    description: `Total amount settled on Filecoin Pay rails of deals in the
+      period, in USD, before fees, summed over USD stablecoins only (USDFC,
+      axlUSDC). One-time payments are not included.`,
+  })
+  stablecoinSettledUSD: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Total amount settled on Filecoin Pay rails of deals in the
+      period, before fees, per service and token. One-time payments are not
+      included.`,
+  })
+  settledByToken: StorageProvidersEarningsByToken;
+
+  @ApiProperty({
+    description: `ISO Datetime of the last settlement on Filecoin Pay rails of
+      deals up to period end, null when nothing was settled`,
+    type: Date,
+    nullable: true,
+  })
+  lastSettlementAt: Date | null;
+}
+
+export class GetEconomicsStatisticsResponse {
+  @ApiProperty({
+    description: 'Period of the statistics',
+    enum: statisticsPeriods,
+    enumName: 'StatisticsPeriod',
+  })
+  period: StatisticsPeriod;
+
+  @ApiProperty({
+    description: 'Service of the statistics',
+    enum: serviceTypes,
+    enumName: 'ServiceType',
+  })
+  service: ServiceType;
+
+  @ApiProperty({
+    description: 'Statistics for the requested period',
+  })
+  current: EconomicsPeriodStatistics;
+
+  @ApiProperty({
+    description:
+      'Statistics for the previous period of the same length, null for "all" period',
+    type: EconomicsPeriodStatistics,
+    nullable: true,
+  })
+  previous: EconomicsPeriodStatistics | null;
 }
