@@ -573,11 +573,29 @@ export function createPoRepClientsStatisticsQuery(
     .where('cf.funds', '>', '0')
     .distinct();
 
+  const activeClientsCTE = qb
+    .with('deal_activity', createPoRepDealActivityQuery(qb))
+    .selectFrom('deal_activity as da')
+    .select((eb) =>
+      eb.fn.count('da.client').distinct().as('active_clients_count'),
+    )
+    .where('da.activated_at_epoch', '<=', periodEndEpoch.toString())
+    .where((eb) =>
+      eb.or([
+        eb('da.ended_at_epoch', 'is', null),
+        periodStartEpoch !== null
+          ? eb('da.ended_at_epoch', '>=', periodStartEpoch.toString())
+          : eb.val(true),
+      ]),
+    );
+
   return qb
     .with('d', dealsCTE)
     .with('f', fundedClientsCTE)
+    .with('ac', activeClientsCTE)
     .selectFrom('d')
     .leftJoin('f', 'f.client', 'd.client')
+    .crossJoin('ac')
     .select((eb) => [
       eb.fn.count('d.client').distinct().as('clients_count'),
       sql<string>`count(distinct (${eb.ref('d.client')}, ${eb.ref('d.manifestHash')}))`.as(
@@ -603,5 +621,6 @@ export function createPoRepClientsStatisticsQuery(
         )
         .as('returning_clients_count'),
       eb.fn.count('f.client').distinct().as('funded_clients_count'),
+      eb.fn.max('ac.active_clients_count').as('active_clients_count'),
     ]);
 }

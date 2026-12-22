@@ -545,6 +545,9 @@ export class PoRepService {
       returningClientsCount: stringToNumber(
         statistics.returning_clients_count.toString(),
       ),
+      activeClientsCount: stringToNumber(
+        (statistics.active_clients_count ?? 0).toString(),
+      ),
       fundedWalletsCount: fundedWalletsCount,
       fundedWalletsPercentage: safeDiv(
         fundedWalletsCount,
