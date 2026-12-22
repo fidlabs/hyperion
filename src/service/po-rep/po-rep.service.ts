@@ -38,6 +38,12 @@ import {
 } from 'src/db/queries/po-rep-clients.query';
 
 import {
+  createPoRepDatasetsMonthlyCostQuery,
+  createPoRepDatasetsQuery,
+  PoRepDatasetDealsStatus,
+} from 'src/db/queries/po-rep-datasets.query';
+
+import {
   createPoRepActiveProvidersCountQuery,
   createPoRepProvidersEarningsQuery,
   createPoRepProvidersHistoryQuery,
@@ -103,6 +109,8 @@ import {
   GetPaymentsHistoryRequest,
   GetPaymentsHistoryResponse,
   PoRepProvidersSlaHistory,
+  PoRepDatasets,
+  PoRepDatasetStatus,
 } from './types.po-rep';
 
 import {
@@ -1628,6 +1636,118 @@ export class PoRepService {
         };
       }),
     };
+  }
+
+  public async getDatasets({
+    limit = 0,
+    page = 1,
+  }: PaginationParameters): Promise<PoRepDatasets> {
+    const to = DateTime.utc();
+    const from = to.minus({ days: 30 });
+    const baseQuery = createPoRepDatasetsQuery(this.queryBuilder);
+    let resultsQuery = baseQuery
+      .orderBy('first_deal_epoch', 'desc')
+      .orderBy('client_address', 'asc')
+      .orderBy('manifest_hash', 'asc');
+
+    if (limit) {
+      resultsQuery = resultsQuery.limit(limit).offset((page - 1) * limit);
+    }
+
+    const [datasets, countResult, costs, dealsCompliance] = await Promise.all([
+      resultsQuery.execute(),
+      this.queryBuilder
+        .selectFrom(baseQuery.as('d'))
+        .select((eb) => [eb.fn.countAll().as('count')])
+        .executeTakeFirstOrThrow(),
+      createPoRepDatasetsMonthlyCostQuery(this.queryBuilder).execute(),
+      this.getPeriodDealsCompliance({ start: from, end: to }),
+    ]);
+
+    const totalCount = stringToNumber(countResult.count.toString()) ?? 0;
+
+    const tokensDetails = await this.tokenInfoService.getTokensDetails(
+      uniq(costs.map((item) => item.token_address)),
+    );
+    const dealsComplianceById = new Map(
+      dealsCompliance.map((item) => [item.deal.dealId.toString(), item]),
+    );
+    const datasetsCosts = groupBy(
+      costs,
+      (item) => `${item.client_address}:${item.manifest_hash}`,
+    );
+    const slaTarget = this.getSlaTarget();
+
+    const data = datasets.map((dataset) => {
+      const predictedSla = this.getAverageSla(
+        dataset.deals_ids.flatMap(
+          (dealId) => dealsComplianceById.get(dealId.toString()) ?? [],
+        ),
+      );
+      const datasetCosts =
+        datasetsCosts[`${dataset.client_address}:${dataset.manifest_hash}`] ??
+        [];
+
+      return {
+        clientAddress: dataset.client_address,
+        manifestHash: dataset.manifest_hash,
+        sizeBytes: BigInt(dataset.size_bytes),
+        predictedSla: predictedSla,
+        stablecoinMonthlyCostUSD: datasetCosts
+          .reduce(
+            (totalUSD, item) =>
+              totalUSD.add(
+                this.toStablecoinUSD(
+                  tokensDetails.get(item.token_address),
+                  item.monthly_cost,
+                ),
+              ),
+            Decimal(0),
+          )
+          .toDecimalPlaces(2)
+          .toNumber(),
+        monthlyCostByToken: datasetCosts.map((item) =>
+          this.toTokenAmount(
+            tokensDetails.get(item.token_address),
+            item.monthly_cost,
+          ),
+        ),
+        dealType: dataset.deal_type,
+        status: this.getDatasetStatus(
+          dataset.deals_status,
+          predictedSla,
+          slaTarget,
+        ),
+        onboardedAt: this.epochToDate(BigInt(dataset.first_deal_epoch)),
+      };
+    });
+
+    return {
+      data: data,
+      pagination: {
+        page: page,
+        pagesCount: limit ? Math.ceil(totalCount / limit) : 1,
+        totalCount: totalCount,
+      },
+    };
+  }
+
+  private getDatasetStatus(
+    dealsStatus: PoRepDatasetDealsStatus,
+    predictedSla: number | null,
+    slaTarget: number,
+  ): PoRepDatasetStatus {
+    const status = dealsStatus as PoRepDatasetStatus;
+
+    if (
+      status === PoRepDatasetStatus.ACTIVE &&
+      predictedSla !== null &&
+      predictedSla < slaTarget
+    ) {
+      return PoRepDatasetStatus.AT_RISK;
+    }
+
+    return status;
   }
 
   private async clientExists(clientAddress: string): Promise<boolean> {
