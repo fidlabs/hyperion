@@ -10,6 +10,7 @@ import axiosBetterStacktrace from 'axios-better-stacktrace';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './controller/app/app.controller';
 import { ClientsController } from './controller/clients/clients.controller';
+import { DatasetsController } from './controller/datasets/datasets.controller';
 import { EconomicsController } from './controller/economics/economics.controller';
 import { FilecoinPayController } from './controller/filecoin-pay/filecoin-pay.controller';
 import { PoRepController } from './controller/po-rep/po-rep.controller';
@@ -65,6 +66,7 @@ import { IPNIController } from 'src/controller/ipni/ipni.controller';
     StorageProvidersController,
     ClientsController,
     EconomicsController,
+    DatasetsController,
     FilecoinPayController,
     AppController,
     IPNIController,
