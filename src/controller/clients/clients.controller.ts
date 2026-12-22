@@ -326,6 +326,7 @@ export class ClientsController extends ControllerBase {
       periodStart: period.start !== null ? period.start.toJSDate() : null,
       periodEnd: period.end.toJSDate(),
       totalClientsCount: this.fcssOnly(fcss.totalClientsCount),
+      totalDatasetsCount: this.fcssOnly(fcss.totalDatasetsCount),
       averageDatasetsPerClient: this.fcssOnly(fcss.averageDatasetsPerClient),
       returningClientsCount: this.fcssOnly(fcss.returningClientsCount),
       activeClientsCount: this.fcssOnly(fcss.activeClientsCount),
