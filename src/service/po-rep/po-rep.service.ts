@@ -109,7 +109,7 @@ import {
   GetPaymentsHistoryRequest,
   GetPaymentsHistoryResponse,
   PoRepProvidersSlaHistory,
-  PoRepDataset,
+  PoRepDatasets,
   PoRepDatasetStatus,
 } from './types.po-rep';
 
@@ -1638,17 +1638,33 @@ export class PoRepService {
     };
   }
 
-  public async getDatasets(): Promise<PoRepDataset[]> {
+  public async getDatasets({
+    limit = 0,
+    page = 1,
+  }: PaginationParameters): Promise<PoRepDatasets> {
     const to = DateTime.utc();
     const from = to.minus({ days: 30 });
+    const baseQuery = createPoRepDatasetsQuery(this.queryBuilder);
+    let resultsQuery = baseQuery
+      .orderBy('first_deal_epoch', 'desc')
+      .orderBy('client_address', 'asc')
+      .orderBy('manifest_hash', 'asc');
 
-    const [datasets, costs, dealsCompliance] = await Promise.all([
-      createPoRepDatasetsQuery(this.queryBuilder)
-        .orderBy('first_deal_epoch', 'desc')
-        .execute(),
+    if (limit) {
+      resultsQuery = resultsQuery.limit(limit).offset((page - 1) * limit);
+    }
+
+    const [datasets, countResult, costs, dealsCompliance] = await Promise.all([
+      resultsQuery.execute(),
+      this.queryBuilder
+        .selectFrom(baseQuery.as('d'))
+        .select((eb) => [eb.fn.countAll().as('count')])
+        .executeTakeFirstOrThrow(),
       createPoRepDatasetsMonthlyCostQuery(this.queryBuilder).execute(),
       this.getPeriodDealsCompliance({ start: from, end: to }),
     ]);
+
+    const totalCount = stringToNumber(countResult.count.toString()) ?? 0;
 
     const tokensDetails = await this.tokenInfoService.getTokensDetails(
       uniq(costs.map((item) => item.token_address)),
@@ -1662,7 +1678,7 @@ export class PoRepService {
     );
     const slaTarget = this.getSlaTarget();
 
-    return datasets.map((dataset) => {
+    const data = datasets.map((dataset) => {
       const predictedSla = this.getAverageSla(
         dataset.deals_ids.flatMap(
           (dealId) => dealsComplianceById.get(dealId.toString()) ?? [],
@@ -1705,6 +1721,15 @@ export class PoRepService {
         onboardedAt: this.epochToDate(BigInt(dataset.first_deal_epoch)),
       };
     });
+
+    return {
+      data: data,
+      pagination: {
+        page: page,
+        pagesCount: limit ? Math.ceil(totalCount / limit) : 1,
+        totalCount: totalCount,
+      },
+    };
   }
 
   private getDatasetStatus(

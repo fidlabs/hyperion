@@ -784,6 +784,11 @@ export interface PoRepDataset {
   onboardedAt: Date;
 }
 
+export interface PoRepDatasets {
+  data: PoRepDataset[];
+  pagination: PaginationMetadata;
+}
+
 export type PoRepClientWalletStatus =
   'funded' | 'low_balance' | 'empty' | 'not_set_up';
 
