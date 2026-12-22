@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.9.0](https://github.com/fidlabs/hyperion/compare/v1.8.0...v1.9.0) (2026-12-22)
+
+
+### Features
+
+* add cumulative transactions count to transactions history ([1abd868](https://github.com/fidlabs/hyperion/commit/1abd86839df4ed1a2c89a50e997425466e6d8e71))
+* add economics statistics endpoint ([1c71e0d](https://github.com/fidlabs/hyperion/commit/1c71e0d051a23b7b38ae3b31e0e7880b2a27895e))
+
+
+### Refactoring
+
+* code review fixes ([339ef39](https://github.com/fidlabs/hyperion/commit/339ef39280b66a9878f33805efb9a910b94ea36d))
+* refactor /po-rep-indexer structure ([28cb1aa](https://github.com/fidlabs/hyperion/commit/28cb1aa593e189a999cf485d7a98fc9e9d3fec58))
+
 ## [1.8.0](https://github.com/fidlabs/hyperion/compare/v1.7.0...v1.8.0) (2026-12-18)
 
 
