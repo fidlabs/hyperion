@@ -198,6 +198,13 @@ export class ClientsPeriodStatistics {
   returningClientsCount: ServiceTypeValue;
 
   @ApiProperty({
+    description: `Count of clients with at least one deal active in the
+      period. Deal is active from reaching ACTIVE state until reaching
+      FINALIZED, EXPIRED or EARLY_TERMINATED state.`,
+  })
+  activeClientsCount: ServiceTypeValue;
+
+  @ApiProperty({
     description: `Count of clients with a positive Filecoin Pay account balance
       at period end`,
   })

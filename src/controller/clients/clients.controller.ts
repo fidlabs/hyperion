@@ -328,6 +328,7 @@ export class ClientsController extends ControllerBase {
       totalClientsCount: this.fcssOnly(fcss.totalClientsCount),
       averageDatasetsPerClient: this.fcssOnly(fcss.averageDatasetsPerClient),
       returningClientsCount: this.fcssOnly(fcss.returningClientsCount),
+      activeClientsCount: this.fcssOnly(fcss.activeClientsCount),
       fundedWalletsCount: this.fcssOnly(fcss.fundedWalletsCount),
       fundedWalletsPercentage: this.fcssOnly(fcss.fundedWalletsPercentage),
     };

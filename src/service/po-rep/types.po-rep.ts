@@ -744,6 +744,7 @@ export interface PoRepClientsStatistics {
   totalClientsCount: number;
   averageDatasetsPerClient: number | null;
   returningClientsCount: number;
+  activeClientsCount: number;
   fundedWalletsCount: number;
   fundedWalletsPercentage: number | null;
 }
