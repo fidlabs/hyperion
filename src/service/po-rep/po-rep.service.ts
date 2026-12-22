@@ -531,19 +531,26 @@ export class PoRepService {
     const totalClientsCount = stringToNumber(
       statistics.clients_count.toString(),
     );
+    const totalDatasetsCount = stringToNumber(
+      statistics.datasets_count.toString(),
+    );
     const fundedWalletsCount = stringToNumber(
       statistics.funded_clients_count.toString(),
     );
 
     return {
       totalClientsCount: totalClientsCount,
+      totalDatasetsCount: totalDatasetsCount,
       averageDatasetsPerClient: safeDiv(
-        stringToNumber(statistics.datasets_count.toString()),
+        totalDatasetsCount,
         totalClientsCount,
         null,
       ),
       returningClientsCount: stringToNumber(
         statistics.returning_clients_count.toString(),
+      ),
+      activeClientsCount: stringToNumber(
+        (statistics.active_clients_count ?? 0).toString(),
       ),
       fundedWalletsCount: fundedWalletsCount,
       fundedWalletsPercentage: safeDiv(

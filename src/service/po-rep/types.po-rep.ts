@@ -738,8 +738,10 @@ export interface PoRepReturningClientsHistoryEntry {
 
 export interface PoRepClientsStatistics {
   totalClientsCount: number;
+  totalDatasetsCount: number;
   averageDatasetsPerClient: number | null;
   returningClientsCount: number;
+  activeClientsCount: number;
   fundedWalletsCount: number;
   fundedWalletsPercentage: number | null;
 }

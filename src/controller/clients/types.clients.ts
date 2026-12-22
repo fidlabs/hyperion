@@ -183,6 +183,12 @@ export class ClientsPeriodStatistics {
   totalClientsCount: ServiceTypeValue;
 
   @ApiProperty({
+    description: `Count of datasets up to period end. Dataset is a unique pair
+      of client and deal manifest hash, deals in any state are counted.`,
+  })
+  totalDatasetsCount: ServiceTypeValue;
+
+  @ApiProperty({
     description: `Average count of datasets per client up to period end. Dataset
       is a unique pair of client and deal manifest hash. Null when there are no
       clients yet.`,
@@ -196,6 +202,13 @@ export class ClientsPeriodStatistics {
       than one deal.`,
   })
   returningClientsCount: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Count of clients with at least one deal active in the
+      period. Deal is active from reaching ACTIVE state until reaching
+      FINALIZED, EXPIRED or EARLY_TERMINATED state.`,
+  })
+  activeClientsCount: ServiceTypeValue;
 
   @ApiProperty({
     description: `Count of clients with a positive Filecoin Pay account balance
