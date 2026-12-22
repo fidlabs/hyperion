@@ -765,6 +765,25 @@ export interface PoRepFeeShareHistoryEntry {
   feeShare: number | null;
 }
 
+export enum PoRepDatasetStatus {
+  ACTIVE = 'active',
+  AT_RISK = 'at_risk',
+  PENDING = 'pending',
+  ENDED = 'ended',
+}
+
+export interface PoRepDataset {
+  clientAddress: string;
+  manifestHash: string;
+  sizeBytes: bigint;
+  predictedSla: number | null;
+  stablecoinMonthlyCostUSD: number;
+  monthlyCostByToken: TokenAmount[];
+  dealType: PoRepDealType;
+  status: PoRepDatasetStatus;
+  onboardedAt: Date;
+}
+
 export type PoRepClientWalletStatus =
   'funded' | 'low_balance' | 'empty' | 'not_set_up';
 
