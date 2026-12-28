@@ -246,7 +246,7 @@ export abstract class AbstractFilecoinIndexerRunner<
     const [recentHead, lastRun] = await Promise.all([
       this.recentNodeClient.getBlockNumber(),
       this.queryBuilder
-        .selectFrom('po_rep_indexer_run')
+        .selectFrom('filecoin_indexer_run')
         .selectAll()
         .where('chainId', '=', chainId.toString())
         .where('runner', '=', runner)
@@ -356,7 +356,7 @@ export abstract class AbstractFilecoinIndexerRunner<
       await this.updateDb(tx, changes);
 
       await tx
-        .insertInto('po_rep_indexer_run')
+        .insertInto('filecoin_indexer_run')
         .values({
           date: startDate.toISO(),
           chainId: chainId.toString(),

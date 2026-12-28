@@ -35,7 +35,7 @@ model ipni_reporting_daily {
   total         Int
 }
 
-model po_rep_indexer_run {
+model filecoin_indexer_run {
   date        DateTime
   chainId     BigInt
   runner      String
