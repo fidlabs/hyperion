@@ -655,6 +655,48 @@ export class PoRepService {
       null,
     );
 
+    const sumStablecoinUSD = <T extends { token_address: string }>(
+      items: T[],
+      getAmount: (item: T) => string | number | bigint,
+    ) =>
+      items
+        .reduce(
+          (totalUSD, item) =>
+            totalUSD.add(
+              this.toStablecoinUSD(
+                getTokenDetails(item.token_address),
+                getAmount(item),
+              ),
+            ),
+          Decimal(0),
+        )
+        .toDecimalPlaces(2)
+        .toNumber();
+    const sumByToken = <T extends { token_address: string }>(
+      items: T[],
+      getAmount: (item: T) => string | number | bigint,
+    ) =>
+      items.reduce<TokenAmount[]>(
+        (result, item) =>
+          this.sumTokenAmounts(result, [
+            this.toTokenAmount(
+              getTokenDetails(item.token_address),
+              getAmount(item),
+            ),
+          ]),
+        [],
+      );
+    const totalRevenue = [
+      ...rails.map((item) => ({
+        token_address: item.token_address,
+        amount: item.predicted_revenue,
+      })),
+      ...settlements.map((item) => ({
+        token_address: item.token_address,
+        amount: item.total_amount_settled,
+      })),
+    ];
+
     return {
       totalRailsCount: sumBy(rails, (item) =>
         stringToNumber(item.total_rails_count.toString()),
@@ -662,52 +704,32 @@ export class PoRepService {
       activeRailsCount: sumBy(rails, (item) =>
         stringToNumber(item.active_rails_count.toString()),
       ),
-      stablecoinPredictedRevenueUSD: rails
-        .reduce(
-          (totalUSD, item) =>
-            totalUSD.add(
-              this.toStablecoinUSD(
-                getTokenDetails(item.token_address),
-                item.predicted_revenue,
-              ),
-            ),
-          Decimal(0),
-        )
-        .toDecimalPlaces(2)
-        .toNumber(),
-      predictedRevenueByToken: rails.reduce<TokenAmount[]>(
-        (result, item) =>
-          this.sumTokenAmounts(result, [
-            this.toTokenAmount(
-              getTokenDetails(item.token_address),
-              item.predicted_revenue,
-            ),
-          ]),
-        [],
+      stablecoinTotalRevenueUSD: sumStablecoinUSD(
+        totalRevenue,
+        (item) => item.amount,
       ),
-      stablecoinSettledUSD: settlements
-        .reduce(
-          (totalUSD, item) =>
-            totalUSD.add(
-              this.toStablecoinUSD(
-                getTokenDetails(item.token_address),
-                item.total_amount,
-              ),
-            ),
-          Decimal(0),
-        )
-        .toDecimalPlaces(2)
-        .toNumber(),
-      settledByToken: settlements.reduce<TokenAmount[]>(
-        (result, item) =>
-          this.sumTokenAmounts(result, [
-            this.toTokenAmount(
-              getTokenDetails(item.token_address),
-              item.total_amount,
-            ),
-          ]),
-        [],
+      totalRevenueByToken: sumByToken(totalRevenue, (item) => item.amount),
+      stablecoinPredictedRevenueUSD: sumStablecoinUSD(
+        rails,
+        (item) => item.predicted_revenue,
       ),
+      predictedRevenueByToken: sumByToken(
+        rails,
+        (item) => item.predicted_revenue,
+      ),
+      stablecoinTotalSettledUSD: sumStablecoinUSD(
+        settlements,
+        (item) => item.total_amount_settled,
+      ),
+      totalSettledByToken: sumByToken(
+        settlements,
+        (item) => item.total_amount_settled,
+      ),
+      stablecoinSettledUSD: sumStablecoinUSD(
+        settlements,
+        (item) => item.total_amount,
+      ),
+      settledByToken: sumByToken(settlements, (item) => item.total_amount),
       lastSettlementAt:
         lastSettlementEpoch !== null
           ? this.epochToDate(lastSettlementEpoch)
