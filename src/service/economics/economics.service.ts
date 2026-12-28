@@ -48,6 +48,16 @@ export class EconomicsService {
         fcss: fcss.activeRailsCount,
         fwss: null,
       },
+      stablecoinTotalRevenueUSD: {
+        total: fcss.stablecoinTotalRevenueUSD,
+        fcss: fcss.stablecoinTotalRevenueUSD,
+        fwss: null,
+      },
+      totalRevenueByToken: {
+        total: fcss.totalRevenueByToken,
+        fcss: fcss.totalRevenueByToken,
+        fwss: null,
+      },
       stablecoinPredictedRevenueUSD: {
         total: fcss.stablecoinPredictedRevenueUSD,
         fcss: fcss.stablecoinPredictedRevenueUSD,
@@ -56,6 +66,16 @@ export class EconomicsService {
       predictedRevenueByToken: {
         total: fcss.predictedRevenueByToken,
         fcss: fcss.predictedRevenueByToken,
+        fwss: null,
+      },
+      stablecoinTotalSettledUSD: {
+        total: fcss.stablecoinTotalSettledUSD,
+        fcss: fcss.stablecoinTotalSettledUSD,
+        fwss: null,
+      },
+      totalSettledByToken: {
+        total: fcss.totalSettledByToken,
+        fcss: fcss.totalSettledByToken,
         fwss: null,
       },
       stablecoinSettledUSD: {

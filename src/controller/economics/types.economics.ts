@@ -247,17 +247,47 @@ export class EconomicsPeriodStatistics {
   activeRailsCount: ServiceTypeValue;
 
   @ApiProperty({
-    description: `Predicted revenue of deals with rails created up to period
-      end, for their whole duration, in USD, summed over USD stablecoins only
-      (USDFC, axlUSDC)`,
+    description: `Total revenue of deals with rails created up to period end,
+      in USD, summed over USD stablecoins only (USDFC, axlUSDC). Equals
+      stablecoinTotalSettledUSD + stablecoinPredictedRevenueUSD.`,
+  })
+  stablecoinTotalRevenueUSD: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Total revenue of deals with rails created up to period end,
+      per service and token. Equals totalSettledByToken +
+      predictedRevenueByToken.`,
+  })
+  totalRevenueByToken: StorageProvidersEarningsByToken;
+
+  @ApiProperty({
+    description: `Revenue still to be settled on Filecoin Pay rails of deals
+      active at period end, for the rest of their duration, in USD, summed over
+      USD stablecoins only (USDFC, axlUSDC). Terminated rails are not
+      included.`,
   })
   stablecoinPredictedRevenueUSD: ServiceTypeValue;
 
   @ApiProperty({
-    description: `Predicted revenue of deals with rails created up to period
-      end, for their whole duration, per service and token`,
+    description: `Revenue still to be settled on Filecoin Pay rails of deals
+      active at period end, for the rest of their duration, per service and
+      token. Terminated rails are not included.`,
   })
   predictedRevenueByToken: StorageProvidersEarningsByToken;
+
+  @ApiProperty({
+    description: `Total amount settled on Filecoin Pay rails of deals up to
+      period end, in USD, before fees, summed over USD stablecoins only (USDFC,
+      axlUSDC). One-time payments are not included.`,
+  })
+  stablecoinTotalSettledUSD: ServiceTypeValue;
+
+  @ApiProperty({
+    description: `Total amount settled on Filecoin Pay rails of deals up to
+      period end, before fees, per service and token. One-time payments are
+      not included.`,
+  })
+  totalSettledByToken: StorageProvidersEarningsByToken;
 
   @ApiProperty({
     description: `Total amount settled on Filecoin Pay rails of deals in the

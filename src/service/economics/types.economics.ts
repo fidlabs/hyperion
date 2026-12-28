@@ -31,8 +31,12 @@ export interface EconomicsServiceAmountByToken {
 export interface EconomicsServiceStatistics {
   totalRailsCount: EconomicsServiceValue;
   activeRailsCount: EconomicsServiceValue;
+  stablecoinTotalRevenueUSD: EconomicsServiceValue;
+  totalRevenueByToken: EconomicsServiceAmountByToken;
   stablecoinPredictedRevenueUSD: EconomicsServiceValue;
   predictedRevenueByToken: EconomicsServiceAmountByToken;
+  stablecoinTotalSettledUSD: EconomicsServiceValue;
+  totalSettledByToken: EconomicsServiceAmountByToken;
   stablecoinSettledUSD: EconomicsServiceValue;
   settledByToken: EconomicsServiceAmountByToken;
   lastSettlementAt: Date | null;
