@@ -107,6 +107,11 @@ export abstract class AbstractFilecoinIndexerRunner<
   }
 
   public async execute() {
+    // An empty event filter could fetch all logs and advance the checkpoint.
+    if (this.getEventTypes().length === 0) {
+      return;
+    }
+
     let keepRunning = true;
 
     while (keepRunning) {

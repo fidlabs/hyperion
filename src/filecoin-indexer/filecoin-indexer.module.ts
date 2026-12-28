@@ -19,6 +19,7 @@ import {
 import { RpcMetricsContext } from './core/rpc-metrics-context.service';
 import { AbstractFilecoinIndexerRunner } from './core/abstract-filecoin-indexer.runner';
 import { FilecoinPayIndexerRunner } from './filecoin-pay/filecoin-pay-indexer.runner';
+import { FwssIndexerRunner } from './fwss/fwss-indexer.runner';
 import { PoRepProvidersAndDealsIndexerRunner } from './po-rep/po-rep-indexer.runner';
 
 const recentNodeClient: FactoryProvider<FilecoinPublicClient> = {
@@ -65,6 +66,7 @@ const archiveNodeClient: FactoryProvider<FilecoinPublicClient> = {
     PrismaService,
     PoRepProvidersAndDealsIndexerRunner,
     FilecoinPayIndexerRunner,
+    FwssIndexerRunner,
     RpcMetricsContext,
     recentNodeClient,
     archiveNodeClient,
