@@ -77,7 +77,6 @@ export function createPoRepProvidersEarningsQuery(
       'r.token as token_address',
       eb.fn.coalesce(eb.fn.sum('p.netPayeeAmount'), eb.val(0)).as('net_amount'),
     ])
-    .where('p.oneTime', '=', false)
     .where('p.createdAtBlock', '>', (periodStartEpoch ?? 0).toString())
     .where('p.createdAtBlock', '<=', periodEndEpoch.toString())
     .groupBy(['d.providerId', 'r.token']);

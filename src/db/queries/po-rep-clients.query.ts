@@ -47,7 +47,6 @@ export function createPoRepClientSpendQuery(
         .as('total_amount_settled'),
     ])
     .where('d.client', '=', clientAddress)
-    .where('p.oneTime', '=', false)
     .where('p.createdAtBlock', '>', fromEpoch.toString())
     .groupBy('r.token');
 }

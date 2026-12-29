@@ -72,14 +72,14 @@ export class EconomicsRevenueHistoryEntry {
   @ApiProperty({
     description: `Total amount settled in the requested token on Filecoin Pay
       rails of deals in the window, in base units of the token, before fees.
-      One-time payments are not included.`,
+      One-time payments are included.`,
   })
   revenue: EconomicsServiceAmount;
 
   @ApiProperty({
     description: `Cumulative amount settled in the requested token on Filecoin
       Pay rails of deals up to the window end, in base units of the token,
-      before fees. One-time payments are not included.`,
+      before fees. One-time payments are included.`,
   })
   cumulativeRevenue: EconomicsServiceAmount;
 }
@@ -97,7 +97,7 @@ export class GetVolumeHistoryResponse {
   @ApiProperty({
     description: `Total amount settled on Filecoin Pay rails of deals in the
       window, in USD, before fees, summed over USD stablecoins only (USDFC,
-      axlUSDC). One-time payments are not included.`,
+      axlUSDC). One-time payments are included.`,
   })
   stablecoinVolumeUSD: ServiceTypeValue;
 }
@@ -112,7 +112,7 @@ export class EconomicsFeeShareHistoryEntry {
     description: `Share of the total amount settled in the requested token on
       Filecoin Pay rails of deals in the window that is not paid out as net amount, calculated as
       (total - net) / total. Null when nothing was settled in the window.
-      One-time payments are not included.`,
+      One-time payments are included.`,
   })
   feeShare: ServiceTypeSplitValue;
 }
@@ -173,12 +173,14 @@ export class EconomicsRail {
   predictedRevenue: string;
 
   @ApiProperty({
-    description: 'Count of settlements on the rail',
+    description:
+      'Count of settlements on the rail, including one-time payments',
   })
   settlementsCount: number;
 
   @ApiProperty({
-    description: 'Total amount settled on the rail, in base units of the token',
+    description:
+      'Total amount settled on the rail, including one-time payments, in base units of the token',
   })
   amountSettled: string;
 
