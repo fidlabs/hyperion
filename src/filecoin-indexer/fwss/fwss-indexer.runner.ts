@@ -1,10 +1,11 @@
 import { type TransactionContext } from 'src/db';
-import { type AbiEvent, type Address, getAbiItem } from 'viem';
+import { type AbiEvent, type Address, getAbiItem, isAddressEqual } from 'viem';
 import {
   AbstractFilecoinIndexerRunner,
   type LogsForEvents,
 } from '../core/abstract-filecoin-indexer.runner';
 
+import FilecoinWarmStorageServiceABI from './abis/filecoin-warm-storage-service.abi';
 import ServiceProviderRegistryABI from './abis/service-provider-registry.abi';
 
 // https://filecoin.blockscout.com/tx/0xedcc7c1262c2d67b2108795395520d55e88bec9df22bb2e91f066d1df728dade
@@ -15,6 +16,11 @@ const events = [
   getAbiItem({ abi: ServiceProviderRegistryABI, name: 'ProviderRemoved' }),
   getAbiItem({ abi: ServiceProviderRegistryABI, name: 'ProductAdded' }),
   getAbiItem({ abi: ServiceProviderRegistryABI, name: 'ProductRemoved' }),
+  getAbiItem({ abi: FilecoinWarmStorageServiceABI, name: 'ProviderApproved' }),
+  getAbiItem({
+    abi: FilecoinWarmStorageServiceABI,
+    name: 'ProviderUnapproved',
+  }),
 ] as const satisfies AbiEvent[];
 
 type EventType = (typeof events)[number];
@@ -26,7 +32,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
   }
 
   protected getVersion(): number {
-    return 1;
+    return 2;
   }
 
   protected getOriginBlock(): bigint {
@@ -49,6 +55,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
   }
 
   protected async cleanup(tx: TransactionContext): Promise<void> {
+    await tx.deleteFrom('fwss_storage_provider_approval').execute();
     await tx.deleteFrom('fwss_storage_provider_product').execute();
     await tx.deleteFrom('fwss_storage_provider').execute();
   }
@@ -58,8 +65,71 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
   }
 
   protected async updateDb(tx: TransactionContext, logs: Logs): Promise<void> {
-    // Preserve log order: a product can be removed and re-added in one block.
+    await this.updateProviderRegistry(tx, logs);
+    await this.updateProviderApprovals(tx, logs);
+  }
+
+  private async updateProviderApprovals(
+    tx: TransactionContext,
+    logs: Logs,
+  ): Promise<void> {
+    const fwss = this.configService.get('FWSS_PROXY_CONTRACT_ADDRESS');
     for (const log of logs) {
+      if (!isAddressEqual(log.address, fwss)) continue;
+
+      const providerId = log.args.providerId.toString();
+      const block = log.blockNumber.toString();
+
+      switch (log.eventName) {
+        case 'ProviderApproved':
+          await tx
+            .insertInto('fwss_storage_provider_approval')
+            .values({
+              id: undefined,
+              providerId,
+              approvedAtBlock: block,
+              unapprovedAtBlock: null,
+            })
+            .execute();
+
+          await tx
+            .updateTable('fwss_storage_provider')
+            .set({ approvedAtBlock: block })
+            .where('providerId', '=', providerId)
+            .execute();
+
+          break;
+
+        case 'ProviderUnapproved':
+          await tx
+            .updateTable('fwss_storage_provider_approval')
+            .set({ unapprovedAtBlock: block })
+            .where('providerId', '=', providerId)
+            .where('unapprovedAtBlock', 'is', null)
+            .execute();
+
+          await tx
+            .updateTable('fwss_storage_provider')
+            .set({ approvedAtBlock: null })
+            .where('providerId', '=', providerId)
+            .execute();
+
+          break;
+      }
+    }
+  }
+
+  private async updateProviderRegistry(
+    tx: TransactionContext,
+    logs: Logs,
+  ): Promise<void> {
+    const registry = this.configService.get(
+      'FWSS_SP_REGISTRY_CONTRACT_ADDRESS',
+    );
+
+    for (const log of logs) {
+      if (!isAddressEqual(log.address, registry)) continue;
+
       const providerId = log.args.providerId.toString();
       const block = log.blockNumber.toString();
 
@@ -73,6 +143,12 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
               payee: log.args.payee,
               registeredAtBlock: block,
               removedAtBlock: null,
+              // FWSS can approve a provider ID before registry registration.
+              approvedAtBlock: tx
+                .selectFrom('fwss_storage_provider_approval')
+                .select('approvedAtBlock')
+                .where('providerId', '=', providerId)
+                .where('unapprovedAtBlock', 'is', null),
             })
             .execute();
 

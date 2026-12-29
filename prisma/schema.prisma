@@ -53,6 +53,7 @@ model fwss_storage_provider {
   payee             String
   registeredAtBlock BigInt
   removedAtBlock    BigInt?
+  approvedAtBlock   BigInt?
   products          fwss_storage_provider_product[]
 
   @@index([registeredAtBlock])
@@ -72,8 +73,20 @@ model fwss_storage_provider_product {
   @@index([productType, addedAtBlock])
 }
 
+// FWSS can approve an ID before it is registered, so there is no registry FK.
+// The migration allows only one open approval per provider.
+model fwss_storage_provider_approval {
+  id                BigInt  @id @default(autoincrement())
+  providerId        BigInt
+  approvedAtBlock   BigInt
+  unapprovedAtBlock BigInt?
+
+  @@index([providerId, approvedAtBlock])
+  @@index([approvedAtBlock])
+}
+
 // Defaults are there to insert providers based on registration event which
-// contains only the ID. Rest of the field will get updated based on other events
+// contains only the ID. Rest of the field will get updated based on other events.
 model po_rep_storage_provider {
   providerId             BigInt         @id
   organization           String         @default("0x0000000000000000000000000000000000000000")
