@@ -95,7 +95,6 @@ export function createPoRepSettlementsStatisticsQuery(
         .as('total_amount_settled'),
       eb.fn.max('p.createdAtBlock').as('last_settlement_epoch'),
     ])
-    .where('p.oneTime', '=', false)
     .where('p.createdAtBlock', '<=', periodEndEpoch.toString())
     .groupBy('r.token');
 }

@@ -264,41 +264,42 @@ export class EconomicsPeriodStatistics {
     description: `Revenue still to be settled on Filecoin Pay rails of deals
       active at period end, for the rest of their duration, in USD, summed over
       USD stablecoins only (USDFC, axlUSDC). Terminated rails are not
-      included.`,
+      included. One-time payments do not reduce it.`,
   })
   stablecoinPredictedRevenueUSD: ServiceTypeValue;
 
   @ApiProperty({
     description: `Revenue still to be settled on Filecoin Pay rails of deals
       active at period end, for the rest of their duration, per service and
-      token. Terminated rails are not included.`,
+      token. Terminated rails are not included. One-time payments do not reduce
+      it.`,
   })
   predictedRevenueByToken: StorageProvidersEarningsByToken;
 
   @ApiProperty({
     description: `Total amount settled on Filecoin Pay rails of deals up to
       period end, in USD, before fees, summed over USD stablecoins only (USDFC,
-      axlUSDC). One-time payments are not included.`,
+      axlUSDC). One-time payments are included.`,
   })
   stablecoinTotalSettledUSD: ServiceTypeValue;
 
   @ApiProperty({
     description: `Total amount settled on Filecoin Pay rails of deals up to
       period end, before fees, per service and token. One-time payments are
-      not included.`,
+      included.`,
   })
   totalSettledByToken: StorageProvidersEarningsByToken;
 
   @ApiProperty({
     description: `Total amount settled on Filecoin Pay rails of deals in the
       period, in USD, before fees, summed over USD stablecoins only (USDFC,
-      axlUSDC). One-time payments are not included.`,
+      axlUSDC). One-time payments are included.`,
   })
   stablecoinSettledUSD: ServiceTypeValue;
 
   @ApiProperty({
     description: `Total amount settled on Filecoin Pay rails of deals in the
-      period, before fees, per service and token. One-time payments are not
+      period, before fees, per service and token. One-time payments are
       included.`,
   })
   settledByToken: StorageProvidersEarningsByToken;
