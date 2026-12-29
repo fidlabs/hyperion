@@ -47,6 +47,31 @@ model filecoin_indexer_run {
   @@id([date, chainId, runner, version])
 }
 
+model fwss_storage_provider {
+  providerId        BigInt                          @id
+  serviceProvider   String
+  payee             String
+  registeredAtBlock BigInt
+  removedAtBlock    BigInt?
+  products          fwss_storage_provider_product[]
+
+  @@index([registeredAtBlock])
+}
+
+// Each addition opens a new interval. The migration enforces at most one
+// open interval per provider and product type with a partial unique index.
+model fwss_storage_provider_product {
+  id             BigInt                @id @default(autoincrement())
+  providerId     BigInt
+  productType    Int
+  addedAtBlock   BigInt
+  removedAtBlock BigInt?
+  provider       fwss_storage_provider @relation(fields: [providerId], references: [providerId])
+
+  @@index([providerId, productType])
+  @@index([productType, addedAtBlock])
+}
+
 // Defaults are there to insert providers based on registration event which
 // contains only the ID. Rest of the field will get updated based on other events
 model po_rep_storage_provider {
