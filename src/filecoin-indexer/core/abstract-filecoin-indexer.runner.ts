@@ -327,7 +327,7 @@ export abstract class AbstractFilecoinIndexerRunner<
     // Logs retrieval
     this.logger.log(
       `Fetching logs in block range [${fromBlock.toString()}-${toBlock.toString()}] ` +
-        `(${toBlock - fromBlock} blocks) ` +
+        `(${toBlock - fromBlock} blocks, ${currentHeight - toBlock} behind live) ` +
         `using ${shouldUseArchiveNode ? '"Archive Node"' : '"Recent Node"'}`,
     );
 
@@ -338,8 +338,6 @@ export abstract class AbstractFilecoinIndexerRunner<
       fromBlock: fromBlock,
       toBlock: toBlock,
     });
-
-    this.logger.log(`Found ${logs.length} matching logs`);
 
     const logsSorted = this.sortLogs(logs);
 
@@ -368,6 +366,7 @@ export abstract class AbstractFilecoinIndexerRunner<
         })
         .execute();
     });
+
     batchMetrics.changesWriteDurationMs = performance.now() - writeStart;
 
     // Sync exhaustion

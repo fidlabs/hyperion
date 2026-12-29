@@ -24,6 +24,7 @@ function exitOnFatalError(reason: string) {
       err instanceof Error ? err.stack : undefined,
       'Process',
     );
+
     process.exit(1);
   };
 }
@@ -32,10 +33,16 @@ process.on('uncaughtException', exitOnFatalError('Uncaught exception'));
 process.on('unhandledRejection', exitOnFatalError('Unhandled rejection'));
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { logger: logger });
+  const app = await NestFactory.create(AppModule, {
+    logger: logger,
+    bufferLogs: true,
+  });
+
   app.useLogger(app.get(Logger));
+  app.flushLogs();
   app.enableShutdownHooks();
   app.enableCors();
+
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,
