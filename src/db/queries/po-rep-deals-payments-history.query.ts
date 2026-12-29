@@ -56,7 +56,6 @@ export function createPoRepDealsPaymentsHistoryQuery(
         .sum(netAmount ? 'p.netPayeeAmount' : 'p.totalAmount')
         .as('window_total'),
     ])
-    .where('p.oneTime', '=', false)
     .where((eb) =>
       createGenericStringFilter(
         eb.ref('d.providerId'),

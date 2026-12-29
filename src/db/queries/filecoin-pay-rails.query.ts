@@ -12,11 +12,7 @@ export const RAIL_STATE = {
 export function createFilecoinPayRailsQuery(qb: QueryBuilder) {
   return qb
     .selectFrom('filecoin_pay_rail as r')
-    .leftJoin('filecoin_pay_payment as p', (join) => {
-      return join
-        .onRef('r.railId', '=', 'p.railId')
-        .on('p.oneTime', '=', false);
-    })
+    .leftJoin('filecoin_pay_payment as p', 'r.railId', 'p.railId')
     .select((eb) => [
       'r.railId as rail_id',
       'r.token as token_address',
@@ -41,6 +37,12 @@ export function createFilecoinPayRailsQuery(qb: QueryBuilder) {
       eb.fn
         .coalesce(eb.fn.sum('totalAmount'), eb.lit(0))
         .as('total_amount_settled'),
+      eb.fn
+        .coalesce(
+          eb.fn.sum('totalAmount').filterWhere('p.oneTime', '=', false),
+          eb.lit(0),
+        )
+        .as('recurring_amount_settled'),
       eb.fn
         .coalesce(eb.fn.count<string | number | bigint>('p.id'), eb.lit(0))
         .as('total_settlements_count'),

@@ -34,6 +34,7 @@ export function createPoRepProviderEconomicsStatisticsQuery(
         pricePerSectorPerMonth: eb.ref('dt.price_per_sector_per_month'),
       }).as('total_deal_revenue'),
       'r.total_amount_settled',
+      'r.recurring_amount_settled',
       'r.last_settlement_epoch',
     ])
     .where('d.providerId', '=', providerIdString);
@@ -54,14 +55,14 @@ export function createPoRepProviderEconomicsStatisticsQuery(
       eb.fn
         .coalesce(
           eb.fn
-            .sum('total_amount_settled')
+            .sum('recurring_amount_settled')
             .filterWhere('rail_state', 'in', [
               RAIL_STATE.ACTIVE,
               RAIL_STATE.TERMINATED,
             ]),
           eb.val(0),
         )
-        .as('ongoing_deals_amount_settled'),
+        .as('ongoing_deals_recurring_amount_settled'),
       eb.fn
         .coalesce(
           eb.fn
@@ -84,7 +85,7 @@ export function createPoRepProviderEconomicsStatisticsQuery(
       const predictedRevenue = eb(
         'stats.ongoing_deals_total_revenue',
         '-',
-        eb.ref('ongoing_deals_amount_settled'),
+        eb.ref('ongoing_deals_recurring_amount_settled'),
       );
 
       return [
