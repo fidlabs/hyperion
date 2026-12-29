@@ -38,11 +38,13 @@ flowchart LR
     subgraph hyperion["Hyperion"]
         POREPIDX["PoRep indexer"]
         PAYIDX["Filecoin Pay indexer"]
+        FWSSIDX["FWSS indexer"]
         SLI["SLI sync job"]
         DB[("PostgreSQL")]
         API["REST API"]
         POREPIDX --> DB
         PAYIDX --> DB
+        FWSSIDX -.-> DB
         SLI --> DB
         DB --> API
     end
@@ -51,6 +53,7 @@ flowchart LR
 
     FCSS -->|"events, contract reads"| POREPIDX
     PAY -->|"events"| PAYIDX
+    FWSS -.->|"events"| FWSSIDX
     UF -->|"SLI history per deal"| SLI
     API --> TEMPO
 ```
@@ -58,8 +61,7 @@ flowchart LR
 - [URL Finder](https://github.com/fidlabs/provider-sample-url-finder) measures
   retrievability of FCSS deals and uses BMS to measure bandwidth and latency.
   Hyperion never calls BMS directly, it reads BMS results from URL Finder.
-- FWSS contracts are not read directly. FWSS activity reaches Hyperion only
-  through Filecoin Pay rails.
+- FWSS payments reach Hyperion through Filecoin Pay rails.
 
 ## Indexers
 
@@ -70,10 +72,10 @@ the data can be slightly behind the chain.
 
 | | PoRep indexer | Filecoin Pay indexer | FWSS indexer |
 | --- | --- | --- | --- |
-| Source | `po-rep/po-rep-indexer.runner.ts` | `filecoin-pay/filecoin-pay-indexer.runner.ts` | |
+| Source | `po-rep/po-rep-indexer.runner.ts` | `filecoin-pay/filecoin-pay-indexer.runner.ts` | `fwss/fwss-indexer.runner.ts` |
 | Service | FCSS | Shared by FCSS and FWSS | FWSS |
-| Contracts | `PoRepMarket`, `SPRegistry` | `FilecoinPayV1` | |
-| Origin block (mainnet) | 6337724 | 5421337 | |
+| Contracts | `PoRepMarket`, `SPRegistry` | `FilecoinPayV1` | FWSS proxy |
+| Origin block (mainnet) | 6337724 | 5421337 | 5459617 |
 | Tables | `po_rep_*` | `filecoin_pay_*` | |
 
 ### FCSS
@@ -94,6 +96,9 @@ measurements of onboarded deals from URL Finder. SLA statistics are based on
 these measurements.
 
 ### FWSS
+
+FWSS payments are saved by the Filecoin Pay indexer. Payments from rails operated
+by the FWSS contract are counted as FWSS transactions.
 
 ## REST API
 
