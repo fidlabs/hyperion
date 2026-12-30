@@ -77,7 +77,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
     for (const log of logs) {
       if (!isAddressEqual(log.address, fwss)) continue;
 
-      const providerId = log.args.providerId.toString();
+      const fwssProviderId = log.args.providerId.toString();
       const block = log.blockNumber.toString();
 
       switch (log.eventName) {
@@ -86,7 +86,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
             .insertInto('fwss_storage_provider_approval')
             .values({
               id: undefined,
-              providerId,
+              fwssProviderId,
               approvedAtBlock: block,
               unapprovedAtBlock: null,
             })
@@ -95,7 +95,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
           await tx
             .updateTable('fwss_storage_provider')
             .set({ approvedAtBlock: block })
-            .where('providerId', '=', providerId)
+            .where('fwssProviderId', '=', fwssProviderId)
             .execute();
 
           break;
@@ -104,14 +104,14 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
           await tx
             .updateTable('fwss_storage_provider_approval')
             .set({ unapprovedAtBlock: block })
-            .where('providerId', '=', providerId)
+            .where('fwssProviderId', '=', fwssProviderId)
             .where('unapprovedAtBlock', 'is', null)
             .execute();
 
           await tx
             .updateTable('fwss_storage_provider')
             .set({ approvedAtBlock: null })
-            .where('providerId', '=', providerId)
+            .where('fwssProviderId', '=', fwssProviderId)
             .execute();
 
           break;
@@ -130,7 +130,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
     for (const log of logs) {
       if (!isAddressEqual(log.address, registry)) continue;
 
-      const providerId = log.args.providerId.toString();
+      const fwssProviderId = log.args.providerId.toString();
       const block = log.blockNumber.toString();
 
       switch (log.eventName) {
@@ -138,7 +138,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
           await tx
             .insertInto('fwss_storage_provider')
             .values({
-              providerId: providerId,
+              fwssProviderId,
               serviceProvider: log.args.serviceProvider,
               payee: log.args.payee,
               registeredAtBlock: block,
@@ -147,7 +147,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
               approvedAtBlock: tx
                 .selectFrom('fwss_storage_provider_approval')
                 .select('approvedAtBlock')
-                .where('providerId', '=', providerId)
+                .where('fwssProviderId', '=', fwssProviderId)
                 .where('unapprovedAtBlock', 'is', null),
             })
             .execute();
@@ -159,7 +159,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
             .insertInto('fwss_storage_provider_product')
             .values({
               id: undefined,
-              providerId: providerId,
+              fwssProviderId,
               productType: log.args.productType,
               addedAtBlock: block,
               removedAtBlock: null,
@@ -173,7 +173,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
           let closeProducts = tx
             .updateTable('fwss_storage_provider_product')
             .set({ removedAtBlock: block })
-            .where('providerId', '=', providerId)
+            .where('fwssProviderId', '=', fwssProviderId)
             .where('removedAtBlock', 'is', null);
 
           if (log.eventName === 'ProductRemoved') {
@@ -187,7 +187,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
             await tx
               .updateTable('fwss_storage_provider')
               .set({ removedAtBlock: block })
-              .where('providerId', '=', providerId)
+              .where('fwssProviderId', '=', fwssProviderId)
               .execute();
           }
 

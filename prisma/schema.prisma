@@ -48,7 +48,7 @@ model filecoin_indexer_run {
 }
 
 model fwss_storage_provider {
-  providerId        BigInt                          @id
+  fwssProviderId    BigInt                          @id
   serviceProvider   String
   payee             String
   registeredAtBlock BigInt
@@ -63,13 +63,13 @@ model fwss_storage_provider {
 // open interval per provider and product type with a partial unique index.
 model fwss_storage_provider_product {
   id             BigInt                @id @default(autoincrement())
-  providerId     BigInt
+  fwssProviderId BigInt
   productType    Int
   addedAtBlock   BigInt
   removedAtBlock BigInt?
-  provider       fwss_storage_provider @relation(fields: [providerId], references: [providerId])
+  provider       fwss_storage_provider @relation(fields: [fwssProviderId], references: [fwssProviderId])
 
-  @@index([providerId, productType])
+  @@index([fwssProviderId, productType])
   @@index([productType, addedAtBlock])
 }
 
@@ -77,11 +77,11 @@ model fwss_storage_provider_product {
 // The migration allows only one open approval per provider.
 model fwss_storage_provider_approval {
   id                BigInt  @id @default(autoincrement())
-  providerId        BigInt
+  fwssProviderId    BigInt
   approvedAtBlock   BigInt
   unapprovedAtBlock BigInt?
 
-  @@index([providerId, approvedAtBlock])
+  @@index([fwssProviderId, approvedAtBlock])
   @@index([approvedAtBlock])
 }
 
