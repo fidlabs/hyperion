@@ -5,7 +5,10 @@ import { DateTime } from 'luxon';
 import { Prisma as PrismaRuntime } from '../../generated/prisma/client';
 import { InjectQueryBuilder, QueryBuilder } from 'src/db';
 import { PrismaService } from 'src/db/prisma.service';
-import { createPoRepDealsPaymentsHistoryQuery } from 'src/db/queries/po-rep-deals-payments-history.query';
+import {
+  createPoRepDealsPaymentsFeeShareHistoryQuery,
+  createPoRepDealsPaymentsHistoryQuery,
+} from 'src/db/queries/po-rep-deals-payments-history.query';
 import { createPoRepDealsValueHistoryQuery } from 'src/db/queries/po-rep-deals-value-history.query';
 import { createPoRepDealsQuery } from 'src/db/queries/po-rep-deals.query';
 import { createPoRepProvidersQuery } from 'src/db/queries/po-rep-providers.query';
@@ -1119,10 +1122,14 @@ export class PoRepService {
   }
 
   public async getFeeShareHistory(
-    tokenAddress: string,
+    tokenAddress: string | undefined,
     periodStart: DateTime | null,
     windowSize: PoRepHistoryParameters['windowSize'],
   ): Promise<PoRepFeeShareHistoryEntry[]> {
+    if (!tokenAddress) {
+      return this.getAverageFeeShareHistory(periodStart, windowSize);
+    }
+
     const [totalHistory, netHistory] = await Promise.all([
       this.getDealsPaymentsVolumeHistory({
         netAmounts: 'false',
@@ -1151,6 +1158,40 @@ export class PoRepService {
             : null,
       };
     });
+
+    return this.filterHistoryFromPeriodStart(history, periodStart, windowSize);
+  }
+
+  private async getAverageFeeShareHistory(
+    periodStart: DateTime | null,
+    windowSize: PoRepHistoryParameters['windowSize'],
+  ): Promise<PoRepFeeShareHistoryEntry[]> {
+    const [volumeHistory, data] = await Promise.all([
+      this.getDealsPaymentsVolumeHistory({
+        netAmounts: 'false',
+        windowSize: windowSize,
+      }),
+      createPoRepDealsPaymentsFeeShareHistoryQuery(this.queryBuilder, {
+        genesisTimestamp: getFilecoinGenesisTimestamp({
+          testnet: this.isTestnet(),
+        }),
+        windowSize: windowSize,
+      }).execute(),
+    ]);
+
+    const feeShareByWindow = new Map(
+      data
+        .filter((item) => item.window_start !== null)
+        .map((item) => [
+          DateTime.fromJSDate(item.window_start).toISODate(),
+          Decimal(item.fee_share).toNumber(),
+        ]),
+    );
+
+    const history = volumeHistory.map((entry) => ({
+      date: entry.date,
+      feeShare: feeShareByWindow.get(entry.date) ?? null,
+    }));
 
     return this.filterHistoryFromPeriodStart(history, periodStart, windowSize);
   }

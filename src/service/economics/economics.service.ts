@@ -150,7 +150,7 @@ export class EconomicsService {
   }
 
   public async getFeeShareHistory(
-    tokenAddress: string,
+    tokenAddress: string | undefined,
     service: EconomicsServiceType | 'all',
     periodStart: DateTime | null,
     windowSize: PoRepHistoryParameters['windowSize'],
