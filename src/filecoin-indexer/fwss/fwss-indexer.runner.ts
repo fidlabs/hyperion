@@ -14,6 +14,11 @@ const FWSS_MAINNET_ORIGIN_BLOCK = 5459611n;
 const events = [
   getAbiItem({ abi: ServiceProviderRegistryABI, name: 'ProviderRegistered' }),
   getAbiItem({ abi: ServiceProviderRegistryABI, name: 'ProviderRemoved' }),
+  getAbiItem({
+    abi: ServiceProviderRegistryABI,
+    name: 'ServiceProviderChanged',
+  }),
+  getAbiItem({ abi: ServiceProviderRegistryABI, name: 'PayeeChanged' }),
   getAbiItem({ abi: ServiceProviderRegistryABI, name: 'ProductAdded' }),
   getAbiItem({ abi: ServiceProviderRegistryABI, name: 'ProductRemoved' }),
   getAbiItem({ abi: FilecoinWarmStorageServiceABI, name: 'ProviderApproved' }),
@@ -32,7 +37,7 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
   }
 
   protected getVersion(): number {
-    return 2;
+    return 3;
   }
 
   protected getOriginBlock(): bigint {
@@ -152,6 +157,22 @@ export class FwssIndexerRunner extends AbstractFilecoinIndexerRunner<EventType> 
             })
             .execute();
 
+          break;
+
+        case 'ServiceProviderChanged':
+          await tx
+            .updateTable('fwss_storage_provider')
+            .set({ serviceProvider: log.args.newServiceProvider })
+            .where('fwssProviderId', '=', fwssProviderId)
+            .execute();
+          break;
+
+        case 'PayeeChanged':
+          await tx
+            .updateTable('fwss_storage_provider')
+            .set({ payee: log.args.newPayee })
+            .where('fwssProviderId', '=', fwssProviderId)
+            .execute();
           break;
 
         case 'ProductAdded':
