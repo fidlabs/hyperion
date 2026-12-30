@@ -88,6 +88,17 @@ export class GetVolumeHistoryRequest extends OmitType(EconomicsHistoryRequest, [
   'token',
 ]) {}
 
+export class EconomicsFeeShareHistoryRequest extends GetVolumeHistoryRequest {
+  @ApiPropertyOptional({
+    description: `Address of the token to calculate fee share for, one of GET
+      /economics/tokens. When omitted, fee share is averaged over all payments
+      in the window, regardless of token`,
+  })
+  @IsOptional()
+  @IsEthereumAddress()
+  token?: string;
+}
+
 export class GetVolumeHistoryResponse {
   @ApiProperty({
     description: 'Window start ISO date (UTC)',
@@ -109,10 +120,11 @@ export class EconomicsFeeShareHistoryEntry {
   date: string;
 
   @ApiProperty({
-    description: `Share of the total amount settled in the requested token on
-      Filecoin Pay rails of deals in the window that is not paid out as net amount, calculated as
-      (total - net) / total. Null when nothing was settled in the window.
-      One-time payments are included.`,
+    description: `Share of the total amount settled on Filecoin Pay rails of
+      deals in the window that is not paid out as net amount. With token given,
+      calculated as (total - net) / total for that token. Without token,
+      calculated as average of (total - net) / total over all payments. Null
+      when nothing was settled in the window. One-time payments are included.`,
   })
   feeShare: ServiceTypeSplitValue;
 }

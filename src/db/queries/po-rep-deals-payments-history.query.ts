@@ -66,3 +66,39 @@ export function createPoRepDealsPaymentsHistoryQuery(
     .groupBy(['window_start', 'token_address', 'client_address'])
     .orderBy('window_start', 'asc');
 }
+
+export function createPoRepDealsPaymentsFeeShareHistoryQuery(
+  qb: QueryBuilder,
+  {
+    genesisTimestamp,
+    windowSize,
+  }: Pick<
+    PoRepDealsPaymentsHistoryQueryParameters,
+    'genesisTimestamp' | 'windowSize'
+  >,
+) {
+  return qb
+    .selectFrom('filecoin_pay_payment as p')
+    .innerJoin('po_rep_deal as d', 'd.railId', 'p.railId')
+    .select((eb) => [
+      truncateToWindowSize(
+        filecoinBlockNumberToTimestamp({
+          genesisTimestamp: genesisTimestamp,
+          blockNumber: eb.ref('p.createdAtBlock'),
+        }),
+        windowSize,
+      ).as('window_start'),
+      eb.fn
+        .avg<string>(
+          eb(
+            eb.parens('p.totalAmount', '-', eb.ref('p.netPayeeAmount')),
+            '/',
+            eb.ref('p.totalAmount'),
+          ),
+        )
+        .as('fee_share'),
+    ])
+    .where('p.totalAmount', '>', '0')
+    .groupBy('window_start')
+    .orderBy('window_start', 'asc');
+}

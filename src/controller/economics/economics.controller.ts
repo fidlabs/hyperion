@@ -15,6 +15,7 @@ import {
 import { GetStorageProvidersStatisticsRequest } from '../base/types.controller-base';
 import {
   EconomicsFeeShareHistoryEntry,
+  EconomicsFeeShareHistoryRequest,
   EconomicsHistoryRequest,
   EconomicsPeriodStatistics,
   EconomicsRails,
@@ -157,12 +158,12 @@ export class EconomicsController extends ControllerBase {
       service = 'all',
       windowSize = 'month',
       token,
-    }: EconomicsHistoryRequest,
+    }: EconomicsFeeShareHistoryRequest,
   ): Promise<EconomicsFeeShareHistoryEntry[]> {
     this.validateServiceImplemented(service);
 
     return this.economicsService.getFeeShareHistory(
-      getAddress(token),
+      token ? getAddress(token) : undefined,
       service,
       this.getStatisticsPeriods(period).current.start,
       windowSize,
