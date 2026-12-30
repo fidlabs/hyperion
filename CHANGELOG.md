@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.10.0](https://github.com/fidlabs/hyperion/compare/v1.9.0...v1.10.0) (2026-12-30)
+
+
+### Features
+
+* add active clients count to clients statistics ([4a4b28f](https://github.com/fidlabs/hyperion/commit/4a4b28fdcf27b5f752edef338da58c705a8d1a60))
+* add datasets aggregates query ([c55e9c3](https://github.com/fidlabs/hyperion/commit/c55e9c30b1d09c68757a15440eadf03b1646314e))
+* add datasets list endpoint ([6762996](https://github.com/fidlabs/hyperion/commit/676299617cb093dbc377e5d620a6daf423ae5b72))
+* add total datasets count to clients statistics ([1f14419](https://github.com/fidlabs/hyperion/commit/1f14419eaa1c1212c39ab1abe470fa19cf13474e))
+
+
+### Bug Fixes
+
+* include one-time payments in all settlement statistics ([4b0693e](https://github.com/fidlabs/hyperion/commit/4b0693e3ad2cd26865f4b9de5fcbfd443ace7e01))
+* include one-time payments in economics statistics ([3116458](https://github.com/fidlabs/hyperion/commit/31164584a44b7182a7531bb367b35c5961bdb7c4))
+* split economics statistics revenue into total, settled and predicted ([fb5fc0a](https://github.com/fidlabs/hyperion/commit/fb5fc0a1220f0d5b08167c7593ca84283224d441))
+
 ## [1.9.0](https://github.com/fidlabs/hyperion/compare/v1.8.0...v1.9.0) (2026-12-22)
 
 
