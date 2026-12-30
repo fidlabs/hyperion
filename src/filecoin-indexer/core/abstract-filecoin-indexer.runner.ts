@@ -127,7 +127,7 @@ export abstract class AbstractFilecoinIndexerRunner<
   // after every cleanup
   protected abstract getOriginBlock(): bigint;
 
-  // Returns maximum number of blocks to be processed every iteration
+  // Default batch size before archive growth and timeout retries.
   protected abstract getBatchBlockSize(): bigint;
 
   // Returns events that should be processed
@@ -301,7 +301,7 @@ export abstract class AbstractFilecoinIndexerRunner<
     }
 
     // Ending epoch selection
-    const initialBatchBlockSize =
+    const baseBatchBlockSize =
       this.configService.get(
         shouldUseArchiveNode
           ? 'PO_REP_ARCHIVE_NODE_BATCH_BLOCK_SIZE'
@@ -309,25 +309,34 @@ export abstract class AbstractFilecoinIndexerRunner<
         { infer: true },
       ) ?? this.getBatchBlockSize();
 
+    // Double empty archive batches and recover from retries below the base size.
+    let targetSize = baseBatchBlockSize;
+    if (shouldUseArchiveNode && !versionChanged) {
+      const lastSize =
+        BigInt(lastRun.blockEnd) - BigInt(lastRun.blockStart) + 1n;
+      const shouldGrow =
+        lastRun.eventsCount === 0 || lastSize < baseBatchBlockSize;
+      targetSize = shouldGrow ? lastSize * 2n : lastSize;
+    }
+
+    // Limit the range before halving so a retry never repeats a clipped range.
+    const availableBlocks = maxToBlock - fromBlock + 1n;
+    const initialSize =
+      targetSize < availableBlocks ? targetSize : availableBlocks;
     const batchBlockSize = maxBigInt(
       1n,
-      initialBatchBlockSize / 2n ** BigInt(timeoutCount),
+      initialSize / 2n ** BigInt(timeoutCount),
     );
 
     batchMetrics.batchBlockSize = batchBlockSize;
-    const blockDifference = maxToBlock - fromBlock;
-
-    const toBlock =
-      blockDifference >= batchBlockSize
-        ? fromBlock + batchBlockSize - 1n
-        : maxToBlock;
+    const toBlock = fromBlock + batchBlockSize - 1n;
 
     batchMetrics.toBlock = toBlock;
 
     // Logs retrieval
     this.logger.log(
       `Fetching logs in block range [${fromBlock.toString()}-${toBlock.toString()}] ` +
-        `(${toBlock - fromBlock} blocks, ${currentHeight - toBlock} behind live) ` +
+        `(${batchBlockSize} blocks, ${currentHeight - toBlock} behind live) ` +
         `using ${shouldUseArchiveNode ? '"Archive Node"' : '"Recent Node"'}`,
     );
 
